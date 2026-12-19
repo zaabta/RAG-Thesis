@@ -1,0 +1,72 @@
+
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[turkish,english]{babel}
+
+% Core packages
+\usepackage{amsmath,amssymb}
+\usepackage{tikz-cd}
+\usepackage{multicol}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+% Paragraphs
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{11pt}
+\setlength{\emergencystretch}{3em}
+\hbadness=10000
+\hfuzz=10pt
+\vbadness=10000
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{Doküman Tabanlı Soru-Cevap Sistemleri İçin Retrieval-Augmented Generation (RAG) Yaklaşımının Tasarımı ve Gerçekleştirilmesi}
+\author{Ali Almanea}
+\date{\today}
+
+\begin{document}
+\selectlanguage{turkish}
+\maketitle
+
+\begin{abstract}
+Geleneksel arama sistemleri, büyük doküman koleksiyonları içinde belirli anahtar kelimeleri hızlı biçimde bulabilse de karmaşık doküman tabanlı soru-cevap görevlerinde kullanıcı niyetini, bağlamsal ilişkileri ve çoklu belge sentezini yeterli düzeyde yakalayamamaktadır. Özellikle akademik ve kurumsal ortamlarda araştırmacıların yalnızca ilgili belgeye değil, belgedeki doğru bilgi parçasına kaynak gösterilebilir biçimde erişmesi gerekmektedir. Bu çalışmada, söz konusu sınırlılıkları azaltmak amacıyla bilgi geri getirme ile üretici dil modellerini birleştiren Retrieval-Augmented Generation (RAG) yaklaşımı ele alınmaktadır.
+
+Çalışma kapsamında PDF ayrıştırma, metinlerin anlamlı parçalara bölünmesi, metadata oluşturma, embedding üretimi, vektör veritabanına indeksleme, semantik retrieval ve kaynak destekli cevap üretimi adımlarından oluşan uçtan uca bir mimari tasarlanmıştır. Embedding katmanında OpenAI Embeddings, BGE ve E5 yaklaşımları değerlendirilmiş; vektör saklama ve arama için ChromaDB kullanılmış; cevap üretimi aşamasında ise GPT-4o modeli tercih edilmiştir. Böylece sistem, Türkçe akademik dokümanlarda hem ilgili bağlamları bulmayı hem de bu bağlamlara dayalı açıklanabilir cevaplar üretmeyi hedeflemiştir.
+
+Deneysel değerlendirmede Keyword Search, Semantic Search ve RAG yaklaşımları karşılaştırılmıştır. Hit Rate@5 değerleri Keyword Search için 0.45, Semantic Search için 0.72 ve RAG için 0.89 olarak ölçülmüştür. MRR değerleri sırasıyla 0.38, 0.65 ve 0.83 olarak elde edilmiştir. Ortalama response time değerleri ise Keyword Search için 0.3 saniye, Semantic Search için 0.8 saniye ve RAG için 2.4 saniyedir.
+
+Sonuçlar, RAG yaklaşımının daha yüksek gecikme maliyetine rağmen doğruluk, kaynak bulma başarısı ve bağlam anlama açısından geleneksel ve yalnızca semantik arama yöntemlerine göre anlamlı üstünlük sağladığını göstermektedir. Bu çalışma, Türkçe doküman tabanlı soru-cevap sistemleri için ölçülebilir, uygulanabilir ve akademik olarak temellendirilmiş bir RAG çerçevesi sunmaktadır. Önerilen yapı, araştırmacıların geniş PDF koleksiyonlarında doğru bilgiye erişmesini, cevapları kaynaklarla doğrulamasını ve karar destek süreçlerinde daha güvenilir sonuçlar elde etmesini desteklemektedir.
+
+\textbf{Anahtar Kelimeler:} Retrieval-Augmented Generation, RAG, büyük dil modelleri, doküman tabanlı soru-cevap, vektör veritabanı.
+\end{abstract}
+
+\selectlanguage{english}
+\begin{abstract}
+This study addresses the design and implementation of a Retrieval-Augmented Generation (RAG)-based system for document-oriented question-answering. Although large language models have demonstrated strong capabilities in natural language understanding and generation, their use in institutional and academic document settings remains limited by challenges such as restricted access to private knowledge, insufficient use of up-to-date documents, lack of source traceability, and the risk of hallucinated responses [Lewis, 2020; Gao, 2023]. In this context, the RAG paradigm combines information retrieval with generative modeling by retrieving relevant passages from external knowledge sources and incorporating them into the model context, thereby supporting more reliable, grounded, and domain-specific answer generation.
+
+Within the scope of the research, the study examines the end-to-end pipeline of a document-based RAG system, including PDF parsing, text chunking, metadata enrichment, embedding generation, vector storage, semantic retrieval, prompt construction, and answer generation. Embedding models such as OpenAI Embeddings, BGE, and E5; vector databases such as Pinecone, ChromaDB, Weaviate, and Qdrant; and large language model alternatives such as GPT-4o and Llama 3 are evaluated in terms of architectural suitability, retrieval performance, cost, scalability, and practical applicability [OpenAI, 2024; Meta AI, 2024].
+
+The experimental part of the thesis compares keyword-based search, semantic search, and RAG-based question-answering through evaluation metrics including precision, recall, accuracy, response time, Hit Rate@K, Mean Reciprocal Rank, BLEU, and ROUGE. The experimental findings demonstrate that a properly designed RAG architecture improves information access efficiency in document-intensive environments, provides transparent evidence for generated answers, and reduce the gap between unstructured document repositories and user-oriented knowledge discovery. Overall, the thesis proposes a practical and academically grounded framework for implementing RAG systems in Turkish academic and institutional contexts.
+
+\textbf{Keywords:} Retrieval-Augmented Generation, RAG, large language models, document question-answering, vector database, natural language processing.
+\end{abstract}
+
+\selectlanguage{turkish}
+
+\newpage
+\tableofcontents
+\newpage
+
+\input{chapters/01-introduction.tex}
+\input{chapters/02-literature-review.tex}
+\input{chapters/03-methodology.tex}
+\input{chapters/04-system-design.tex}
+\input{chapters/05-experiments.tex}
+\input{chapters/06-conclusion.tex}
+\input{bibliography/references.tex}
+\input{appendices/appendix.tex}
+\end{document}
