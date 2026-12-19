@@ -1,0 +1,79 @@
+\section{Giriş}
+
+Bilgi üretiminin hızla arttığı günümüzde akademik kurumlar, kamu kuruluşları ve özel sektör organizasyonları büyük miktarda yarı yapılandırılmış ve yapılandırılmamış dokümanla çalışmaktadır. Raporlar, yönergeler, bilimsel makaleler, teknik dokümantasyonlar, mevzuat metinleri, sözleşmeler ve kurumsal bilgi tabanları çoğunlukla PDF veya benzeri metin odaklı formatlarda saklanmaktadır. Bu dokümanlarda yer alan bilginin etkin biçimde bulunması, yorumlanması ve kullanıcı sorularına bağlamsal olarak uygun cevaplara dönüştürülmesi, klasik arama sistemlerinin ötesinde gelişmiş doğal dil işleme yaklaşımlarını gerekli kılmaktadır [Manning, 2008; Jurafsky, 2023]. Özellikle araştırmacılar açısından sorun yalnızca ilgili dokümanı bulmak değil, doküman içindeki belirli bilgi parçalarını anlamlandırmak, karşılaştırmak ve güvenilir kaynak dayanaklarıyla birlikte kullanabilmektir.
+
+Büyük dil modelleri (Large Language Models, LLM), son yıllarda doğal dil anlama ve üretme görevlerinde önemli ilerlemeler sağlamıştır. Bununla birlikte bu modellerin eğitim verileriyle sınırlı olması, güncel veya kuruma özgü dokümanlara doğrudan erişememesi, zaman zaman gerçeğe aykırı fakat dilsel olarak ikna edici cevaplar üretebilmesi ve cevaplarının kaynak izlenebilirliğini doğal olarak garanti etmemesi önemli sınırlılıklar oluşturmaktadır [Brown, 2020; Bender, 2021]. Retrieval-Augmented Generation (RAG), bu sınırlılıkları azaltmak amacıyla bilgi erişim sistemleri ile üretici dil modellerini birleştiren hibrit bir yaklaşım sunmaktadır [Lewis, 2020]. Bu çalışmada, doküman tabanlı soru-cevap sistemlerinde RAG yaklaşımının tasarımı ve gerçekleştirilmesi, yapay zeka yüksek lisans düzeyinde kuramsal ve uygulamalı yönleriyle ele alınmaktadır.
+
+\subsection{Problem Tanımı}
+
+Doküman tabanlı bilgi erişiminde temel problem, kullanıcının doğal dilde sorduğu bir soruya, geniş doküman koleksiyonları içerisinden doğru, bağlamla uyumlu, kaynaklandırılabilir ve anlaşılır bir cevap üretilebilmesidir. Geleneksel arama motorları çoğunlukla anahtar kelime eşleşmesine, belge sıralamasına ve terim frekansı temelli ölçütlere dayanır [Salton, 1988; Robertson, 2009]. Bu yaklaşımlar, belirli bir kelimenin geçtiği dokümanları bulmada etkili olsa da eş anlamlılık, bağlamsal anlam, kullanıcı niyeti, uzun cümleli sorular ve dokümanlar arası ilişkiler söz konusu olduğunda yetersiz kalabilmektedir. Örneğin bir kullanıcı ``bir politikanın uygulama koşulları nelerdir?'' şeklinde soru sorduğunda, sistemin yalnızca ``politika'' veya ``koşul'' kelimelerini araması yeterli değildir; ilgili bölümün anlamını kavraması, koşulları ayıklaması ve cevap formatında sunması gerekir.
+
+LLM tabanlı sistemler bu noktada güçlü bir doğal dil üretim yeteneği sağlasa da tek başlarına kullanıldıklarında kuruma özgü veya sonradan yüklenen dokümanları bilmeyebilirler. Ayrıca modelin belirsiz durumlarda tahmine dayalı cevap üretmesi, özellikle akademik ve profesyonel bağlamlarda güvenilirlik sorununa neden olabilir [Maynez, 2020; Ji, 2023]. Bu nedenle problem, yalnızca bir dil modelinden cevap almak değil, cevabın hangi doküman parçalarına dayandığını gösterebilen, ilgili bağlamı geri getirebilen ve üretimi bu bağlama koşullandırabilen bütünleşik bir mimari tasarlamaktır. RAG yaklaşımı bu problemi, dokümanların vektör temsillerine dönüştürülmesi, kullanıcı sorusuyla semantik benzerliğe göre ilgili parçaların seçilmesi ve seçilen parçaların üretici modele bağlam olarak verilmesi yoluyla çözmeyi hedefler [Karpukhin, 2020; Lewis, 2020].
+
+Bu tezde ele alınan problem, Türkçe akademik ve kurumsal dokümanlar üzerinde çalışabilecek, PDF tabanlı dosyaları işleyebilecek, semantik arama yapabilecek ve kullanıcıya kaynak destekli cevaplar üretebilecek bir RAG sisteminin hangi bileşenlerden oluşması gerektiği ve bu bileşenlerin nasıl gerçekleştirileceğidir. Problem aynı zamanda embedding modeli seçimi, chunking stratejisi, vektör veritabanı tercihi, istem tasarımı, cevap kalitesi ve sistem performansı gibi çok katmanlı teknik kararları içermektedir.
+
+\subsection{Araştırmanın Amacı}
+
+Bu çalışmanın temel amacı, doküman tabanlı soru-cevap sistemleri için RAG yaklaşımına dayalı uçtan uca bir mimari tasarlamak, gerçekleştirmek ve değerlendirmektir. Bu amaç doğrultusunda çalışma, yalnızca teorik bir literatür incelemesi sunmakla sınırlı kalmamakta; dokümanların sisteme alınmasından cevap üretimine kadar uzanan işlem hattını ayrıntılı biçimde açıklamayı hedeflemektedir. Böylece PDF ayrıştırma, metin bölütleme, üst veri yönetimi, embedding oluşturma, vektör veritabanına indeksleme, semantik geri getirme, istem mühendisliği ve üretici model entegrasyonu gibi süreçler sistematik olarak ele alınmaktadır [Gao, 2023; Zhao, 2023].
+
+Araştırmanın özel amaçlarından biri, geleneksel anahtar kelime tabanlı arama, semantik arama ve RAG tabanlı soru-cevap yaklaşımlarını karşılaştırmalı olarak değerlendirmektir. Bu karşılaştırma, yalnızca teknik doğruluk açısından değil; hız, bağlam anlama, açıklanabilirlik, kaynak gösterilebilirlik ve kullanıcı deneyimi açısından da yapılmaktadır. İkinci bir amaç, farklı embedding modelleri ve vektör veritabanı seçeneklerinin doküman tabanlı soru-cevap senaryolarına uygunluğunu tartışmaktır. Üçüncü amaç ise büyük dil modeli seçiminin sistem güvenilirliği, maliyet, gizlilik ve ölçeklenebilirlik üzerindeki etkilerini değerlendirmektir.
+
+Bu kapsamda çalışma, uygulamaya dönük bir yapay zeka yüksek lisans tezi olarak konumlandırılmaktadır. Amaç, literatürdeki RAG yaklaşımlarını yalnızca aktarmak değil, bu yaklaşımları Türkçe doküman tabanlı bir sistem bağlamında tasarım ilkelerine dönüştürmektir. Bu yönüyle tez, hem akademik literatüre hem de gerçek dünya uygulamalarına katkı sunmayı hedeflemektedir.
+
+\subsection{Araştırma Soruları}
+
+Bu çalışmada aşağıdaki araştırma sorularına yanıt aranmaktadır:
+
+\begin{enumerate}
+    \item Doküman tabanlı soru-cevap sistemlerinde RAG mimarisi, geleneksel anahtar kelime tabanlı arama ve yalnızca semantik arama yaklaşımlarına kıyasla cevap doğruluğunu ve bağlam uygunluğunu ne ölçüde artırmaktadır?
+    \item PDF tabanlı dokümanların ayrıştırılması, metin parçalama stratejisi ve üst veri kullanımı, geri getirilen bağlamların kalitesini nasıl etkilemektedir?
+    \item OpenAI Embeddings, BGE ve E5 gibi embedding modelleri; Türkçe veya çok dilli doküman koleksiyonlarında semantik benzerlik ve geri getirme başarımı açısından nasıl karşılaştırılabilir?
+    \item Pinecone, ChromaDB, Weaviate ve Qdrant gibi vektör veritabanları, ölçeklenebilirlik, kurulum kolaylığı, sorgu hızı ve geliştirici deneyimi açısından doküman tabanlı RAG sistemleri için hangi avantaj ve sınırlılıkları taşımaktadır?
+    \item İstem mühendisliği ve kaynak bağlamının yapılandırılması, büyük dil modelinin halüsinasyon eğilimini azaltmada ve kaynaklandırılmış cevap üretmede nasıl bir rol oynamaktadır?
+    \item RAG tabanlı bir sistemin response time, Hit Rate@K, MRR, BLEU ve ROUGE gibi metrikler açısından deneysel olarak değerlendirilebilmesi için nasıl bir yöntem izlenmelidir?
+\end{enumerate}
+
+Bu sorular, çalışmanın hem tasarım hem de değerlendirme boyutunu yönlendirmektedir. Araştırma sorularının seçimi, RAG sistemlerinin yalnızca model performansından ibaret olmadığını; veri hazırlama, indeksleme, geri getirme, üretim ve kullanıcı arayüzü gibi bileşenlerin birlikte değerlendirilmesi gerektiğini varsaymaktadır [Izacard, 2021; Shuster, 2021].
+
+\subsection{Araştırmanın Önemi}
+
+Araştırmanın önemi, günümüzde bilgiye erişim süreçlerinin yalnızca belge bulma probleminden, belge içeriğini anlama ve kullanıcıya bağlamsal cevap üretme problemine dönüşmüş olmasından kaynaklanmaktadır. Akademik araştırmalarda literatür taraması, tez yazımı, rapor analizi ve teknik doküman inceleme süreçleri önemli ölçüde zaman gerektirir. Kurumsal ortamlarda ise prosedürler, yönetmelikler, teknik kılavuzlar ve müşteri destek dokümanları arasında doğru bilgiye ulaşmak operasyonel verimlilik açısından kritik öneme sahiptir. RAG tabanlı sistemler, bu süreçlerde kullanıcıların doğal dilde soru sormasına ve cevapların doğrudan ilgili doküman parçalarına dayandırılmasına olanak tanır [Lewis, 2020; Gao, 2023].
+
+Bu çalışma, özellikle Türkçe doküman tabanlı RAG uygulamalarına odaklanması bakımından önemlidir. Türkçe, eklemeli dil yapısı, zengin biçimbilimsel özellikleri ve kelime türetme mekanizmaları nedeniyle NLP görevlerinde İngilizceye göre farklı zorluklar içermektedir [Oflazer, 2014]. Bu nedenle Türkçe dokümanlarda semantik arama, tokenization, embedding temsili ve cevap üretimi süreçlerinin dikkatle ele alınması gerekmektedir. Tez, bu bağlamda Türkçe akademik ve kurumsal metinlere uygulanabilecek genel bir RAG tasarım çerçevesi sunmayı amaçlamaktadır.
+
+Ayrıca çalışma, üretici yapay zeka sistemlerinde güvenilirlik ve açıklanabilirlik tartışmalarına da katkı sağlamaktadır. Kullanıcının yalnızca cevap alması değil, cevabın hangi kaynak parçalara dayandığını görebilmesi, akademik doğrulama ve kurumsal denetim açısından önemlidir. Bu nedenle RAG mimarisi, üretici modellerin kapalı kutu niteliğini kısmen azaltan ve kaynak temelli cevap üretimini destekleyen bir yaklaşım olarak değerlendirilmektedir [Borgeaud, 2022; Ji, 2023].
+
+\subsection{Tezin Kapsamı}
+
+Tezin kapsamı, doküman tabanlı soru-cevap sistemleri için RAG yaklaşımının kuramsal temellerini, kullanılan teknolojileri, sistem tasarımını, gerçekleştirme adımlarını ve deneysel değerlendirme yöntemlerini içermektedir. Çalışmada öncelikle yapay zeka, makine öğrenmesi, derin öğrenme, doğal dil işleme, büyük dil modelleri ve bilgi erişim sistemleri gibi temel kavramlar açıklanmaktadır. Ardından RAG yaklaşımının mimari bileşenleri, avantajları ve sınırlılıkları literatür bağlamında tartışılmaktadır.
+
+Uygulama kapsamı, PDF dokümanlarının sisteme yüklenmesi, metin içeriklerinin çıkarılması, parçalara ayrılması, üst veri ile ilişkilendirilmesi, embedding modelleriyle vektörleştirilmesi ve vektör veritabanında saklanması süreçlerini kapsamaktadır. Kullanıcı sorusu geldiğinde sistemin benzerlik araması yapması, en ilgili doküman parçalarını geri getirmesi, bu parçaları uygun bir istem şablonu içinde büyük dil modeline aktarması ve kullanıcıya kaynak destekli cevap üretmesi hedeflenmektedir. Çalışmada kullanıcı arayüzü için React, Vue.js veya Next.js gibi modern web teknolojileri bağlamında tasarım önerileri sunulmaktadır.
+
+Çalışmanın kapsamı deneysel değerlendirme açısından precision, recall, accuracy, response time, Hit Rate@K, MRR, BLEU ve ROUGE gibi metrikleri içermektedir. Bununla birlikte tez, tıbbi teşhis, hukuki karar verme veya yüksek riskli otomatik karar sistemleri gibi alanlarda nihai uzman kararının yerine geçmeyi amaçlamamaktadır. Sistem, doküman tabanlı bilgi erişimini destekleyen bir karar destek ve araştırma yardımcısı olarak konumlandırılmaktadır.
+
+\subsection{Tezin Organizasyonu}
+
+Tez altı ana bölümden oluşmaktadır. Birinci bölümde problem tanımı, araştırmanın amacı, araştırma soruları, çalışmanın önemi, kapsamı ve organizasyonu sunulmaktadır. Bu bölüm, çalışmanın motivasyonunu ve RAG tabanlı doküman soru-cevap sistemlerine neden ihtiyaç duyulduğunu açıklamaktadır.
+
+İkinci bölümde literatür taraması yer almaktadır. Bu bölümde yapay zeka, makine öğrenmesi, derin öğrenme, büyük dil modelleri, GPT, Llama, Claude ve Gemini gibi model aileleri, doğal dil işleme süreçleri, tokenization, embedding yaklaşımları, bilgi erişim sistemleri ve RAG literatürü incelenmektedir. Ayrıca alandaki en az on akademik çalışma karşılaştırmalı olarak değerlendirilmektedir.
+
+Üçüncü bölümde kullanılan teknolojiler ve yöntem açıklanmaktadır. Araştırma yöntemi, sistem mimarisi, doküman işleme süreci, PDF ayrıştırma, chunking, metadata kullanımı, embedding modeli seçimi, vektör veritabanı karşılaştırması ve büyük dil modeli tercihi bu bölümde ele alınmaktadır.
+
+Dördüncü bölümde sistem tasarımı ve gerçekleştirilmesi ayrıntılı biçimde sunulmaktadır. Doküman yükleme, embedding oluşturma, bilgi geri getirme, istem mühendisliği, cevap üretimi ve kullanıcı arayüzü modülleri açıklanmaktadır. Beşinci bölüm deneysel çalışmalar ve bulgulara ayrılmıştır. Bu bölümde deney ortamı, veri setleri, değerlendirme metrikleri ve karşılaştırmalı performans analizleri yer almaktadır. Altıncı bölümde ise sonuçlar, çalışmanın katkıları, sınırlılıklar ve Agentic RAG, Graph RAG ve Multimodal RAG gibi gelecek çalışma yönleri tartışılmaktadır.
+
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering Şekil 1.1 için akış diyagramı yer tutucusu: Kullanıcı Sorusu $\rightarrow$ Retrieval $\rightarrow$ Bağlam $\rightarrow$ LLM $\rightarrow$ Kaynaklı Cevap}}
+\caption{Bu şekil, RAG sisteminin temel kavramsal akışını göstermektedir. Kullanıcı sorusu önce sorgu işleme katmanına alınır, ardından doküman koleksiyonundan ilgili parçalar geri getirilir. Seçilen bağlamlar üretici modele aktarılır ve model kaynaklara dayalı cevap üretir. Diyagram, retrieval ile generation bileşenlerinin birlikte çalışarak daha güvenilir bilgi erişimi sağladığını adım adım anlaşılır biçimde özetler.}
+\label{fig:rag_conceptual_architecture}
+\end{figure}
+
+\textbf{Bölüm 1 için önerilen şekil ve tablolar:}
+\begin{itemize}
+    \item \textbf{Şekil 1.1:} Doküman tabanlı soru-cevap probleminde kullanıcı, doküman havuzu, geri getirme ve cevap üretimi arasındaki genel ilişkiyi gösteren kavramsal diyagram.
+    \item \textbf{Tablo 1.1:} Anahtar kelime arama, semantik arama ve RAG yaklaşımının problem çözme kapasitesi açısından ön karşılaştırması.
+    \item \textbf{Şekil 1.2:} Tezin bölüm akışını ve her bölümün araştırma sürecindeki rolünü gösteren organizasyon şeması.
+\end{itemize}
+
+
