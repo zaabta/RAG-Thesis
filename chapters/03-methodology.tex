@@ -1,0 +1,153 @@
+\section{Kullanılan Teknolojiler ve Yöntem}
+
+Bu bölümde, doküman tabanlı soru-cevap sistemi için önerilen RAG yaklaşımının yöntemsel çerçevesi ve teknolojik bileşenleri açıklanmaktadır. RAG sistemleri, klasik yazılım mimarileriyle karşılaştırıldığında veri işleme, bilgi erişimi ve üretici yapay zeka bileşenlerini aynı işlem hattı içinde birleştirdiğinden çok katmanlı bir tasarım gerektirir [Lewis, 2020; Gao, 2023]. Bu nedenle çalışmada kullanılan yöntem, yalnızca bir model seçimine değil, dokümanın sisteme alınmasından kullanıcıya cevap sunulmasına kadar uzanan uçtan uca sürece odaklanmaktadır.
+
+Bu çalışmada önerilen sistem; doküman yükleme, PDF ayrıştırma, metin temizleme, chunking, metadata oluşturma, embedding üretimi, vektör veritabanına indeksleme, semantik geri getirme, istem oluşturma ve büyük dil modeli aracılığıyla cevap üretme aşamalarından oluşmaktadır. Bu aşamalar, yazılım mühendisliği açısından modüler ve genişletilebilir bir mimari olarak ele alınmaktadır. Böylece sistemin belirli bir embedding modeli, vektör veritabanı veya büyük dil modeline bağımlı olmadan farklı teknoloji seçenekleriyle uyarlanabilmesi hedeflenmektedir.
+
+\subsection{Araştırma Yöntemi}
+
+Bu çalışma, tasarım bilimi araştırması yaklaşımına uygun biçimde yapılandırılmıştır. Tasarım bilimi araştırması, belirli bir pratik problemi çözmek amacıyla bir yapay nesne, yöntem, model veya sistem geliştirmeyi ve bu geliştirilen çıktıyı belirli ölçütler doğrultusunda değerlendirmeyi hedefler [Hevner, 2004]. Bu bağlamda çalışmanın araştırma nesnesi, doküman tabanlı soru-cevap amacıyla tasarlanan RAG mimarisidir. Çalışmanın problem alanı ise PDF tabanlı doküman koleksiyonlarında doğru, bağlamlı ve kaynak destekli cevap üretme gereksinimidir.
+
+Araştırma yöntemi üç aşamada uygulanmaktadır. Birinci aşamada literatür taraması yoluyla RAG, bilgi erişim, embedding modelleri, vektör veritabanları ve büyük dil modelleri incelenmektedir. İkinci aşamada sistem mimarisi tasarlanmakta ve her bileşenin sistem içindeki görevi belirlenmektedir. Üçüncü aşamada ise önerilen mimari, deneysel ölçütler aracılığıyla değerlendirilmeye uygun bir çerçeveye dönüştürülmektedir. Bu yapı, çalışmanın hem kuramsal hem de uygulamalı niteliğini desteklemektedir.
+
+Yöntemsel olarak çalışma, karşılaştırmalı analiz yaklaşımından da yararlanmaktadır. Embedding modelleri OpenAI Embeddings, BGE ve E5; vektör veritabanları Pinecone, ChromaDB, Weaviate ve Qdrant; büyük dil modeli seçenekleri ise GPT-4o ve Llama 3 bağlamında değerlendirilmektedir [Wang, 2022; Xiao, 2023; Meta AI, 2024; OpenAI, 2024]. Bu değerlendirme yapılırken doğruluk, hız, maliyet, dağıtım kolaylığı, gizlilik, Türkçe desteği ve ölçeklenebilirlik gibi ölçütler dikkate alınmaktadır. Böylece teknoloji seçimi yalnızca popülerlik temelinde değil, tez probleminin gereksinimleriyle uyumlu biçimde yapılmaktadır.
+
+\subsection{Sistem Mimarisi}
+
+Önerilen sistem mimarisi iki temel işlem hattından oluşmaktadır: indeksleme hattı ve sorgulama hattı. İndeksleme hattı, dokümanların sisteme alınması ve aramaya uygun vektör temsillerine dönüştürülmesi sürecini kapsar. Bu hatta kullanıcı veya yönetici tarafından yüklenen PDF dosyaları ayrıştırılır, metin içerikleri çıkarılır, temizlenir, anlamlı parçalara ayrılır, her parçaya metadata eklenir ve embedding modeli aracılığıyla vektör temsilleri üretilir. Oluşturulan vektörler, ilgili metin parçaları ve üst veri alanlarıyla birlikte vektör veritabanına kaydedilir.
+
+Sorgulama hattı ise kullanıcının doğal dilde soru sormasıyla başlar. Kullanıcı sorusu aynı embedding modeliyle vektörleştirilir ve vektör veritabanında en yakın komşu araması yapılır. Sistem, en yüksek benzerlik puanına sahip doküman parçalarını geri getirir. Geri getirilen parçalar, istem şablonu içinde yapılandırılarak büyük dil modeline aktarılır. Büyük dil modeli, yalnızca verilen bağlamdan yararlanarak cevap üretmeye yönlendirilir. Cevap, mümkünse kaynak doküman adı, sayfa numarası ve parça kimliği gibi bilgilerle birlikte kullanıcı arayüzünde sunulur.
+
+Mimari diyagramda soldan sağa doğru şu akış önerilmektedir: \textit{Doküman Yükleme} $\rightarrow$ \textit{PDF Ayrıştırma} $\rightarrow$ \textit{Chunking ve Metadata} $\rightarrow$ \textit{Embedding} $\rightarrow$ \textit{Vektör Veritabanı} $\rightarrow$ \textit{Kullanıcı Sorusu} $\rightarrow$ \textit{Retrieval} $\rightarrow$ \textit{Prompt Engineering} $\rightarrow$ \textit{LLM} $\rightarrow$ \textit{Kaynaklı Cevap}. Bu diyagram, sistemin hem veri hazırlama hem de cevap üretme boyutunu aynı çerçevede göstermelidir.
+
+\subsection{Doküman İşleme Süreci}
+
+Doküman işleme süreci, RAG sisteminin temel girdisini oluşturan ham dosyaların bilgi erişimine uygun biçime dönüştürülmesini sağlar. Bu süreçte amaç, doküman içeriğini yalnızca metin olarak çıkarmak değil, metnin bağlam bütünlüğünü koruyarak geri getirme aşamasında kullanılabilir temsil birimlerine dönüştürmektir. PDF dosyaları, sayfa düzeni, başlık yapısı, dipnotlar, tablolar ve çok sütunlu formatlar nedeniyle metin çıkarma açısından karmaşık olabilir [Manning, 2008].
+
+Bu çalışmada doküman işleme süreci üç alt aşamada ele alınmaktadır: PDF ayrıştırma, metin parçalama ve metadata oluşturma. Bu üç aşama birbirinden bağımsız görünse de sistem performansı açısından birlikte değerlendirilmelidir. Örneğin ayrıştırma sırasında sayfa numarası korunmazsa cevapların kaynak gösterilebilirliği zayıflar. Benzer şekilde chunking sırasında başlık ve paragraf ilişkisi bozulursa geri getirilen parçalar anlam bütünlüğünü kaybedebilir. Metadata eksikliği ise filtreleme, kaynak gösterme ve analiz süreçlerini sınırlandırır.
+
+\subsubsection{PDF Ayrıştırma (PDF Parsing)}
+
+PDF ayrıştırma, PDF dosyasında bulunan metin, sayfa yapısı ve mümkünse tablo gibi öğelerin çıkarılması işlemidir. PDF formatı, metni çoğu zaman belge mantığına göre değil, sayfadaki görsel konuma göre sakladığından ayrıştırma süreci hatalara açıktır. Satırların yanlış sırada çıkarılması, başlıkların gövde metnine karışması, dipnotların paragraf akışını bozması ve tabloların düz metne dönüşürken anlamını kaybetmesi sık karşılaşılan problemlerdir [Gao, 2023].
+
+Bu çalışmada PDF ayrıştırma sürecinde temel hedef, her sayfadaki metnin okunabilir ve bağlamsal olarak tutarlı biçimde çıkarılmasıdır. Ayrıştırılan her metin parçasına doküman adı, sayfa numarası, bölüm başlığı ve işlem zamanı gibi metadata alanları eklenmelidir. Taranmış PDF dosyaları söz konusu olduğunda optik karakter tanıma (OCR) gerekebilir; ancak bu tezde öncelikli kapsam, metin katmanı bulunan PDF dokümanlarıdır. OCR gerektiren belgeler gelecek çalışma kapsamında değerlendirilebilir.
+
+PDF ayrıştırma kalitesi, sistemin tüm sonraki aşamalarını etkiler. Yanlış çıkarılan metinler embedding modeline hatalı girdi oluşturur. Bu nedenle ayrıştırma sonrası metin temizleme, boş satır düzenleme, kırık kelime birleştirme ve gereksiz üstbilgi-altbilgi temizleme adımları uygulanmalıdır. Özellikle akademik makalelerde kaynakça bölümleri, tablo başlıkları ve sayfa numaraları geri getirme sonuçlarında gürültü oluşturabileceğinden kontrollü biçimde işlenmelidir.
+
+\subsubsection{Metin Parçalama (Chunking / Bölütleme)}
+
+Chunking, uzun doküman metinlerinin embedding ve retrieval için uygun uzunlukta daha küçük parçalara ayrılmasıdır. Büyük dil modellerinin bağlam penceresi sınırlı olduğundan ve vektör araması genellikle belge yerine pasaj düzeyinde daha etkili çalıştığından chunking RAG sistemlerinin kritik bileşenidir [Lewis, 2020; Gao, 2023]. İyi tasarlanmış bir chunking stratejisi, hem anlamsal bütünlüğü korumalı hem de parçaların kullanıcı sorularıyla eşleşebilecek kadar odaklı olmasını sağlamalıdır.
+
+Bu çalışmada önerilen yaklaşım, sabit token uzunluğuna dayalı chunking ile yapısal chunking ilkelerinin birlikte kullanılmasıdır. Sabit uzunluk yaklaşımında metinler örneğin 400--800 token aralığında parçalara ayrılabilir. Ancak yalnızca sabit uzunluğa göre bölmek paragraf veya başlık bütünlüğünü bozabilir. Bu nedenle başlıklar, alt başlıklar, paragraflar ve madde işaretleri gibi yapısal ipuçları dikkate alınmalıdır. Ayrıca ardışık parçalar arasında belirli oranda örtüşme kullanılarak bağlam kopması azaltılabilir. Örneğin 600 tokenlık bir chunk için 80--120 token örtüşme uygulanabilir.
+
+Chunking stratejisinin başarısı deneysel olarak ölçülmelidir. Çok küçük chunk'lar yüksek precision sağlayabilir; ancak gerekli bağlamı eksik bırakarak recall değerini düşürebilir. Çok büyük chunk'lar ise recall değerini artırabilir fakat ilgisiz metinleri de bağlama dahil ederek cevap üretimini zayıflatabilir. Bu nedenle chunk boyutu, doküman türü ve soru karakteristiğine göre optimize edilmelidir.
+
+\subsubsection{Metadata (Üst Veri)}
+
+Metadata, her doküman parçasını tanımlayan ve sistemin arama, filtreleme, kaynak gösterme ve denetim süreçlerini destekleyen ek bilgilerdir. RAG sistemlerinde metadata yalnızca yardımcı bilgi değil, cevap güvenilirliğini artıran temel bir bileşendir. Örneğin doküman adı, sayfa numarası, bölüm başlığı, yüklenme tarihi, doküman türü, yazar, kurum ve chunk kimliği gibi alanlar kullanıcıya cevabın kaynağını göstermek için kullanılabilir [Gao, 2023].
+
+Metadata, retrieval aşamasında filtreleme amacıyla da kullanılabilir. Kullanıcı yalnızca belirli bir doküman türü, tarih aralığı veya kurum belgesi içinde arama yapmak isteyebilir. Bu durumda vektör benzerliği ile metadata filtreleri birlikte uygulanır. Ayrıca değerlendirme sürecinde hangi doküman parçalarının sıkça geri getirildiği, hangi kaynakların cevaplarda kullanıldığı ve hatalı cevapların hangi indeksleme sorunlarından kaynaklandığı metadata aracılığıyla analiz edilebilir.
+
+Bu çalışmada önerilen asgari metadata şeması şu alanlardan oluşmaktadır: \textit{document\_id}, \textit{document\_title}, \textit{file\_name}, \textit{page\_number}, \textit{section\_heading}, \textit{chunk\_id}, \textit{chunk\_index}, \textit{created\_at} ve \textit{source\_type}. Bu yapı, hem kaynak gösterilebilirlik hem de sistem bakım süreçleri açısından yeterli bir başlangıç düzeyi sunmaktadır.
+
+\subsection{Embedding Modelleri}
+
+Embedding modelleri, RAG sistemlerinde kullanıcı soruları ile doküman parçalarını aynı anlamsal vektör uzayına yerleştirerek semantik aramayı mümkün kılar. Bu çalışmada OpenAI Embeddings, BGE ve E5 model aileleri karşılaştırmalı olarak ele alınmaktadır. Karşılaştırmada çok dilli destek, Türkçe performans potansiyeli, kullanım kolaylığı, maliyet, yerel çalıştırma olanağı ve retrieval kalitesi gibi ölçütler dikkate alınmaktadır [Reimers, 2019; Wang, 2022; Xiao, 2023].
+
+OpenAI Embeddings, API üzerinden erişilen, yüksek kaliteli ve geliştirici deneyimi güçlü embedding modelleri sunar [OpenAI, 2024]. Bu modeller hızlı prototipleme ve üretim ortamına geçiş açısından avantajlıdır. Ancak veri dış servise gönderildiği için gizlilik ve maliyet faktörleri dikkate alınmalıdır. BGE modelleri, özellikle retrieval görevleri için optimize edilmiş açık model ailesi olarak öne çıkar [Xiao, 2023]. Yerel çalıştırma ve özelleştirme açısından avantaj sağlar. E5 modelleri ise metin eşleştirme ve çok dilli embedding görevlerinde yaygın kullanılan güçlü bir alternatif olarak değerlendirilebilir [Wang, 2022].
+
+\begin{table}[htbp]
+\centering
+\caption{Embedding Modellerinin Karşılaştırılması}
+\begin{tabular}{|l|c|c|c|}
+\hline
+Model & Boyut & Türkçe Desteği & Yerel Çalıştırma \\
+\hline
+OpenAI Embeddings & 1536 & Çok Yüksek & Hayır \\
+\hline
+BGE & 768 & Yüksek & Evet \\
+\hline
+E5 & 1024 & Yüksek & Evet \\
+\hline
+\end{tabular}
+\end{table}
+
+Bu tez bağlamında, gizlilik ve yerel dağıtım öncelikliyse BGE veya E5; hızlı geliştirme, kararlı API ve yüksek kalite öncelikliyse OpenAI Embeddings tercih edilebilir. Nihai seçim, deneysel geri getirme başarımı ve sistem gereksinimleri doğrultusunda yapılmalıdır.
+
+\subsection{Vektör Veritabanları}
+
+Vektör veritabanları, embedding modelleri tarafından üretilen yüksek boyutlu vektörleri saklayan ve benzerlik aramasını verimli biçimde gerçekleştiren sistemlerdir. RAG mimarisinde vektör veritabanı, doküman belleğinin operasyonel karşılığıdır. Kullanıcı sorgusu vektörleştirildiğinde, sistem bu vektöre en yakın doküman parçalarını vektör veritabanı üzerinden bulur. Bu süreçte yaklaşık en yakın komşu arama algoritmaları, indeks yapıları ve metadata filtreleme özellikleri önem taşır [Johnson, 2019; Gao, 2023].
+
+Bu çalışmada Pinecone, ChromaDB, Weaviate ve Qdrant karşılaştırılmaktadır. Pinecone, yönetilen bulut hizmeti olarak ölçeklenebilirlik ve operasyonel kolaylık sunar. ChromaDB, yerel geliştirme ve hızlı prototipleme için sade bir çözüm sağlar. Weaviate, semantik arama, schema yönetimi ve hibrit arama özellikleriyle kapsamlı bir platformdur. Qdrant ise açık kaynak yapısı, performansı ve filtreleme yetenekleriyle üretim ortamlarında güçlü bir alternatif olarak değerlendirilebilir.
+
+\begin{table}[htbp]
+\centering
+\caption{Vektör Veritabanlarının Karşılaştırılması}
+\begin{tabular}{|l|c|c|c|}
+\hline
+Veritabanı & Dağıtım & Ölçeklenebilirlik & Kullanım Kolaylığı \\
+\hline
+Pinecone & Bulut & Çok Yüksek & Yüksek \\
+\hline
+ChromaDB & Yerel & Orta & Çok Yüksek \\
+\hline
+Weaviate & Hibrit & Yüksek & Orta \\
+\hline
+Qdrant & Yerel/Bulut & Yüksek & Orta \\
+\hline
+\end{tabular}
+\end{table}
+
+Bu tez kapsamında prototipleme için ChromaDB, üretim ve yerel kontrol gerektiren senaryolar için Qdrant uygun seçenekler olarak değerlendirilmektedir. Bulut ölçeklenebilirliği ve operasyonel bakım kolaylığı öncelikliyse Pinecone tercih edilebilir. Hibrit arama ve schema tabanlı semantik uygulamalar için Weaviate güçlü bir alternatiftir.
+
+\subsection{Büyük Dil Modeli}
+
+RAG sisteminde büyük dil modeli, geri getirilen doküman parçalarını kullanarak kullanıcı sorusuna doğal dilde cevap üreten bileşendir. Bu çalışmada GPT-4o ve Llama 3 seçenekleri karşılaştırmalı olarak değerlendirilmektedir. GPT-4o; güçlü çok dilli üretim, talimat izleme, yapılandırılmış çıktı üretme ve geliştirici deneyimi açısından avantajlıdır [OpenAI, 2024]. Llama 3 ise açık ağırlıklı model ailesi olarak yerel çalıştırma, veri gizliliği ve özelleştirme olanakları sağlar [Meta AI, 2024].
+
+Bu tezde varsayılan uygulama tercihi, hızlı prototipleme ve yüksek cevap kalitesi hedeflendiğinde GPT-4o; veri gizliliği ve yerel çalıştırma önceliklendirildiğinde ise Llama 3 olarak belirlenebilir. Akademik bir tez uygulamasında iki aşamalı yaklaşım önerilmektedir: İlk aşamada GPT-4o ile referans kalite düzeyi oluşturulur; ikinci aşamada Llama 3 ile yerel çalıştırılabilir alternatifin performansı karşılaştırılır. Böylece sistemin hem ticari API tabanlı hem de açık model tabanlı uygulanabilirliği değerlendirilmiş olur.
+
+LLM seçiminin RAG sistemindeki etkisi yalnızca dil üretim kalitesiyle sınırlı değildir. Modelin bağlam penceresi, maliyeti, gecikmesi, Türkçe yanıt kalitesi, kaynaklara sadık kalma davranışı ve istemleri takip etme başarısı da önemlidir. Bu nedenle büyük dil modeli, retrieval kalitesiyle birlikte değerlendirilmelidir. En iyi LLM dahi yanlış bağlamla beslendiğinde hatalı cevap üretebilir; buna karşılık daha küçük bir model, doğru ve odaklı bağlam sağlandığında yeterli performans gösterebilir [Gao, 2023; Ji, 2023].
+
+\begin{table}[htbp]
+\centering
+\caption{GPT-4o ve Llama 3 Karşılaştırması}
+\label{tab:llm_comparison}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Özellik} & \textbf{GPT-4o} & \textbf{Llama 3 (8B/70B)} \\
+\hline
+Türkçe Desteği & Çok Yüksek & Yüksek \\
+\hline
+API Maliyeti & \$2.5 / 1M token & Ücretsiz (yerel) \\
+\hline
+Veri Gizliliği & Dış servise gider & Yerel, tam kontrol \\
+\hline
+Donanım İhtiyacı & Yok (API) & Yüksek (GPU gerekir) \\
+\hline
+Kurulum Kolaylığı & Çok Kolay (API) & Karmaşık \\
+\hline
+Cevap Kalitesi & Çok Yüksek & Yüksek \\
+\hline
+Özelleştirme İmkanı & Düşük & Yüksek \\
+\hline
+\end{tabular}
+\end{table}
+
+Sonuç olarak bu çalışmanın yöntemsel tercihi, modüler ve değiştirilebilir bir RAG mimarisi kurmak üzerine temellendirilmektedir. Embedding modeli, vektör veritabanı ve büyük dil modeli bağımsız bileşenler olarak tasarlandığında sistem farklı maliyet, gizlilik ve performans gereksinimlerine göre uyarlanabilir. Bu yaklaşım, akademik araştırma açısından karşılaştırmalı deney yapmayı; uygulama açısından ise sürdürülebilir ve genişletilebilir bir sistem geliştirmeyi mümkün kılar.
+
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering Şekil 3.1 için diyagram yer tutucusu: İndeksleme Hattı ve Sorgulama Hattı}}
+\caption{Bu şekil, RAG mimarisindeki indeksleme ve sorgulama hatlarını ayrı süreçler olarak göstermektedir. İndeksleme hattında PDF ayrıştırma, chunk oluşturma, metadata ekleme ve embedding üretimi yer alır. Sorgulama hattında kullanıcı sorusu vektörleştirilir, benzer chunklar bulunur, prompt hazırlanır ve LLM tarafından kaynak destekli cevap üretilir. Süreçler modülerdir ve ayrıca deneysel değerlendirmeye temel oluşturur.}
+\label{fig:indexing_query_pipelines}
+\end{figure}
+
+\textbf{Bölüm 3 için önerilen şekil ve tablolar:}
+\begin{itemize}
+    \item \textbf{Şekil 3.1:} İndeksleme ve sorgulama hatlarını ayrı renklerle gösteren uçtan uca RAG sistem mimarisi diyagramı.
+    \item \textbf{Tablo 3.1:} OpenAI Embeddings, BGE ve E5 modellerinin kalite, maliyet, gizlilik ve yerel çalıştırma açısından karşılaştırılması.
+    \item \textbf{Tablo 3.2:} Pinecone, ChromaDB, Weaviate ve Qdrant vektör veritabanlarının dağıtım modeli, ölçeklenebilirlik ve kullanım senaryosu açısından karşılaştırılması.
+\end{itemize}
+
+
