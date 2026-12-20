@@ -12,12 +12,11 @@
 \usepackage{booktabs}
 \usepackage{longtable}
 \usepackage{array}
-\usepackage{microtype}
+\usepackage[expansion=false]{microtype}
+\usepackage{tocloft}
+% Keep bold section titles/page numbers and use automatic dotted leaders.
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
 \usepackage[hidelinks]{hyperref}
-% Main (section-level) TOC entries use explicit dotted leaders and bold text.
-\makeatletter
-\renewcommand{\l@section}[2]{\@dottedtocline{1}{1.5em}{2.3em}{\bfseries #1}{\bfseries #2}}
-\makeatother
 
 % Paragraphs
 \setlength{\parindent}{0pt}
