@@ -1,112 +1,168 @@
-\textbf{Taslak -- içerik ve iddialar doğrulanmayı beklemektedir.}
-
 \section{Kuramsal Temeller ve Literatür Taraması}
 
-Bu bölümde, doküman tabanlı soru-cevap sistemleri için RAG yaklaşımının kuramsal arka planını oluşturan temel alanlar incelenmektedir. Literatür taraması, yapay zeka, makine öğrenmesi, derin öğrenme, doğal dil işleme, büyük dil modelleri, bilgi erişim sistemleri ve getirmeyle zenginleştirilmiş üretim yaklaşımı etrafında yapılandırılmıştır. RAG sistemleri tek bir algoritmadan ibaret değildir; aksine doküman işleme, temsili öğrenme, vektör benzerliği, bağlam seçimi ve üretici model davranışı gibi birbirine bağlı çok sayıda bileşenden oluşur [Lewis, 2020; Gao, 2023]. Bu nedenle literatürün yalnızca büyük dil modelleriyle sınırlı ele alınması yeterli değildir. Başarılı bir RAG sistemi, bilgi erişim kuramı ile modern üretici yapay zeka yaklaşımlarını birlikte değerlendirmeyi gerektirir.
+Yapay zekâ alanındaki gelişmeler, doğal dil işleme, içerik üretme ve bilgiye erişme biçimlerini değiştirmiştir. Büyük dil modelleri, kullanıcıların doğal dilde ifade ettikleri istekleri işleyebilmekte ve farklı görevler için yanıt üretebilmektedir. Bununla birlikte yalnızca model parametrelerinde saklanan bilgiye dayanmak, bilginin güncelliği, doğruluğu ve kaynağının izlenebilirliği bakımından sınırlılıklar doğurur. Getirmeyle zenginleştirilmiş üretim (Retrieval-Augmented Generation, RAG), bilgi erişimi ile dil üretimini bir araya getirerek bu sınırlılıkların bir bölümünü ele alır [Lewis, 2020].
 
-Doküman tabanlı soru-cevap sistemlerinin gelişimi tarihsel olarak üç ana evrede değerlendirilebilir. İlk evrede sistemler, anahtar kelime eşleşmesi ve istatistiksel bilgi erişim modellerine dayanmıştır [Salton, 1988; Robertson, 2009]. İkinci evrede makine öğrenmesi ve derin öğrenme tabanlı semantik temsiller, belgelerin ve sorguların anlam uzayında karşılaştırılmasını mümkün kılmıştır [Mikolov, 2013; Devlin, 2019]. Üçüncü evrede ise büyük dil modelleri ve RAG mimarileri, geri getirilen doküman parçalarını doğal dilde tutarlı cevaplara dönüştürerek bilgi erişim ile metin üretimini bir araya getirmiştir [Brown, 2020; Lewis, 2020]. Bu tarihsel çizgi, bu tezin konusunu oluşturan RAG yaklaşımının neden ortaya çıktığını ve hangi problemleri çözmeyi hedeflediğini açıklamaktadır.
+Kurumsal bilgi ihtiyaçları genişledikçe doküman aramasının yanı sıra yapılandırılmış verilerin analizi, araç çağırma, çok adımlı planlama ve farklı kaynaklardan elde edilen kanıtların değerlendirilmesi önem kazanmıştır. Bu bölümde ilgili yöntemlerin kuramsal temelleri ve literatürdeki yaklaşımlar incelenmekte, yöntemlerin hangi ihtiyaçları karşılayabildiği ve hangi koşullarda yetersiz kalabildiği tartışılmaktadır. Araştırmaya özgü sistem tasarımı ve gerçekleştirim ayrıntıları sonraki bölümlerde ele alınacaktır.
 
-\subsection{Yapay Zeka ve Büyük Dil Modelleri}
+\subsection{Yapay Zekâ ve Büyük Dil Modelleri}
 
-Yapay zeka, insan benzeri algılama, akıl yürütme, öğrenme, karar verme ve dil kullanma yeteneklerinin bilgisayar sistemleri aracılığıyla modellenmesini amaçlayan geniş bir araştırma alanıdır [Russell, 2021]. Büyük dil modelleri ise yapay zekanın doğal dil işleme alt alanında, büyük ölçekli metin verilerinden dilsel örüntüleri öğrenerek metin üretme, özetleme, sınıflandırma, çeviri ve soru-cevap gibi görevleri gerçekleştiren modellerdir [Brown, 2020; Zhao, 2023]. Günümüzde LLM'ler yalnızca akademik araştırmalarda değil, yazılım geliştirme, müşteri hizmetleri, eğitim teknolojileri, hukuki belge analizi ve bilimsel araştırma destek sistemlerinde de kullanılmaktadır.
+\subsubsection{Yapay Zekânın Gelişimi}
 
-Büyük dil modellerinin başarısı, ölçeklenebilir model mimarileri, geniş veri kümeleri ve yüksek hesaplama gücünün birleşimine dayanmaktadır. Transformer mimarisi, self-attention mekanizması sayesinde uzun bağlam ilişkilerini geleneksel sıralı modellere göre daha etkili biçimde yakalayabilmiştir [Vaswani, 2017]. Bunun sonucunda dil modelleri, yalnızca kelime dizilerini tahmin eden sistemler olmaktan çıkmış; karmaşık talimatları takip edebilen, bağlam içinde çıkarım yapabilen ve çok adımlı görevlerde kullanılabilen genel amaçlı yapay zeka bileşenleri hâline gelmiştir [Ouyang, 2022]. Bununla birlikte LLM'lerin bilgi kaynağı çoğu zaman eğitim verileriyle sınırlıdır. Bu durum, doküman tabanlı soru-cevap gibi dinamik bilgi gerektiren görevlerde RAG yaklaşımının önemini artırmaktadır.
+Kural tabanlı ve sembolik yaklaşımlarda sistem davranışı, açıkça tanımlanmış kurallar ve mantıksal çıkarımlarla şekillenir. Makine öğrenmesi verilerden örüntülerin öğrenilmesine dayanır. Derin öğrenme, çok katmanlı sinir ağlarıyla temsiller öğrenerek özellikle görüntü ve dil gibi karmaşık veri türlerinde bu yaklaşımı genişletir. Bu yöntemler farklı problemlere uygundur; kurala dayalı hesaplama ile öğrenilmiş dil temsilleri aynı sistem içinde birbirini tamamlayabilir.
 
-\subsubsection{Yapay Zeka}
+Doğal dil işleme (Natural Language Processing, NLP), metinlerin bilgisayar ortamında çözümlenmesini, temsil edilmesini ve üretilmesini kapsar. Dil modeline verilen metin önce token adı verilen birimlere ayrılır. Token'lar kelimelerin tamamını, alt kelime parçalarını veya noktalama işaretlerini temsil edebilir. Bu birimlerin sayısı, model bağlamının ve özellikle token bazında ölçülen kullanım maliyetinin değerlendirilmesinde önemlidir.
 
-Yapay zeka kavramı, bilgisayar sistemlerinin çevreden veri alarak bu veriler üzerinde akıl yürütmesi, öğrenmesi ve belirli hedefler doğrultusunda eylem seçmesi olarak tanımlanabilir [Russell, 2021]. Klasik yapay zeka yaklaşımları sembolik temsil, kural tabanlı çıkarım ve arama algoritmaları üzerine kurulmuştur. Bu yaklaşımlar uzman sistemlerde ve sınırlı problem alanlarında başarı sağlamış olsa da dil gibi belirsiz, bağlama duyarlı ve yüksek çeşitlilik içeren alanlarda sınırlı kalmıştır [Nilsson, 1998].
+\subsubsection{Transformer Mimarisi}
 
-Modern yapay zeka ise büyük ölçüde veriden öğrenme paradigmasına dayanır. Sistemlerin davranışı önceden elle tanımlanan kurallar yerine örneklerden öğrenilen istatistiksel örüntülerle belirlenir. Doküman tabanlı soru-cevap bağlamında yapay zeka, kullanıcının sorusunu anlamlandırma, ilgili doküman parçalarını bulma, bulunan bilgiyi sentezleme ve doğal dilde cevap üretme işlevlerini destekler. Bu nedenle RAG sistemleri, yapay zekanın sembolik bilgi erişim ve istatistiksel dil modelleme geleneklerini birleştiren güncel bir örnek olarak değerlendirilebilir.
+Vaswani ve arkadaşlarının 2017 yılında sunduğu Transformer mimarisi, diziler arasındaki ilişkileri dikkat mekanizmaları üzerinden modeller. Önceki yinelemeli ağlardan farklı olarak dizi işleme sırasında paralelleştirmeyi destekler. Öz-dikkat (self-attention) mekanizması, bir token'ın temsilini oluştururken dizideki diğer ilgili token'ların temsilinden yararlanmasını sağlar [Vaswani, 2017].
 
-\subsubsection{Makine Öğrenmesi}
+Üretici dil modellerinde token temsilleri ve konum bilgisi, model katmanlarında işlenerek bir sonraki token için olasılık dağılımı oluşturulur. Şekil~\ref{fig:lit-transformer} bu sürecin kavramsal bir özetidir; belirli bir modelin eksiksiz mimari şeması değildir.
 
-Makine öğrenmesi, bilgisayar sistemlerinin açıkça programlanmadan verilerden örüntü öğrenmesini sağlayan yöntemler bütünüdür [Mitchell, 1997]. Denetimli öğrenme, denetimsiz öğrenme ve pekiştirmeli öğrenme gibi alt yaklaşımlar; sınıflandırma, regresyon, kümeleme ve karar optimizasyonu gibi farklı görevlerde kullanılmaktadır. NLP alanında makine öğrenmesi, metin sınıflandırma, duygu analizi, adlandırılmış varlık tanıma ve bilgi çıkarımı gibi görevlerde önemli bir dönüşüm sağlamıştır [Jurafsky, 2023].
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=2.9cm,minimum height=0.85cm,fill=gray!7}]
+\node[box] (a) at (0,0) {Girdi metni};
+\node[box] (b) at (3.8,0) {Tokenizasyon ve\\vektör temsili};
+\node[box] (c) at (7.6,0) {Transformer\\katmanları};
+\node[box] (d) at (11.4,0) {Üretilen çıktı};
+\draw[->,thick] (a) -- (b);
+\draw[->,thick] (b) -- (c);
+\draw[->,thick] (c) -- (d);
+\end{tikzpicture}
+\caption{Üretici dil modelinde metnin işlenmesine ilişkin kavramsal akış (yazarın çizimi).}
+\label{fig:lit-transformer}
+\end{figure}
 
-RAG sistemlerinde makine öğrenmesi özellikle temsil öğrenme ve sıralama aşamalarında önemlidir. Kullanıcı sorgusu ile doküman parçası arasındaki semantik ilişkinin ölçülmesi, çoğu zaman öğrenilmiş embedding modelleriyle gerçekleştirilir. Bu modeller, metinleri yüksek boyutlu vektör uzaylarında konumlandırarak benzer anlamlı içeriklerin birbirine yakın olmasını hedefler [Reimers, 2019]. Böylece sistem yalnızca kelime eşleşmesine değil, anlam benzerliğine dayalı geri getirme yapabilir.
+\subsubsection{Büyük Dil Modelleri}
 
-\subsubsection{Derin Öğrenme}
+Büyük dil modelleri (Large Language Models, LLM), geniş veri koleksiyonları üzerinden dilsel temsiller öğrenerek doğal dil görevlerini yerine getiren modellerdir. Soru-cevap, özetleme, çeviri, kod üretimi ve sınıflandırma gibi görevlerde tek bir genel amaçlı model farklı biçimlerde kullanılabilir.
 
-Derin öğrenme, çok katmanlı yapay sinir ağları aracılığıyla verinin hiyerarşik temsillerini öğrenmeyi amaçlayan makine öğrenmesi alt alanıdır [Goodfellow, 2016]. Görüntü işleme, konuşma tanıma ve doğal dil işleme alanlarındaki büyük ilerlemelerin önemli bir bölümü derin öğrenme mimarileriyle ilişkilidir. NLP'de önce tekrarlayan sinir ağları ve LSTM gibi yapılar kullanılmış, daha sonra Transformer mimarisi uzun bağlam ilişkilerini daha paralel ve ölçeklenebilir biçimde işleyerek baskın yaklaşım hâline gelmiştir [Vaswani, 2017].
+Brown ve arkadaşları GPT-3 ile ölçeklenen bir otoregresif dil modelinin, görev tanımının ve az sayıda örneğin girdi olarak verilmesiyle farklı doğal dil görevlerine uygulanabildiğini göstermiştir [Brown, 2020]. Ouyang ve arkadaşları ise insan geri bildirimiyle talimat izleme davranışının geliştirilmesini incelemiştir [Ouyang, 2022]. Bu çalışmalar modelin genel amaçlı bir dil arayüzü olarak kullanılmasını destekler; her görevin güvenilir biçimde çözüldüğünü kanıtlamaz.
 
-Derin öğrenme RAG sistemlerinin hem geri getirme hem de üretim bileşenlerinde yer alır. Embedding modelleri metinlerin yoğun vektör temsillerini üretirken, büyük dil modelleri bu temsillerden seçilen bağlamı kullanarak akıcı ve anlamlı cevaplar oluşturur. Bununla birlikte derin öğrenme modellerinin yüksek hesaplama maliyeti, açıklanabilirlik güçlüğü ve veri bağımlılığı gibi sınırlılıkları bulunmaktadır [Bender, 2021]. RAG yaklaşımı bu sınırlılıkları tamamen ortadan kaldırmasa da cevap üretimini dış bilgi kaynaklarına bağlayarak daha denetlenebilir bir yapı sunar.
+\subsubsection{Büyük Dil Modellerinin Sınırlılıkları}
 
-\subsection{Büyük Dil Modelleri (LLM)}
+Dil modelinin akıcı metin üretmesi, üretilen bilginin doğruluğunu tek başına garanti etmez. Parametrik bilginin güncellenmesi, dış bilgi kaynaklarına erişim ve sonuçların kaynağının gösterilmesi önemli araştırma problemleridir [Lewis, 2020]. Kurumsal uygulamalar ayrıca modelin eğitim verisinde yer almayan özel dokümanları ve güncel kayıtları kullanmayı gerektirebilir.
 
-Büyük dil modelleri, büyük ölçekli metin koleksiyonları üzerinde eğitilen ve dilsel olasılık dağılımlarını öğrenerek yeni metin üretebilen yapay sinir ağı modelleridir. Bu modellerin temelinde, verilen bir bağlam içinde bir sonraki token'ın tahmin edilmesi veya maskelenmiş token'ların belirlenmesi gibi öğrenme hedefleri yer alır [Devlin, 2019; Brown, 2020]. LLM'ler, parametre sayısındaki artış, veri çeşitliliği ve talimat izleme teknikleri sayesinde genel amaçlı dil arayüzleri hâline gelmiştir.
+Sayısal görevlerde dil modelinin ürettiği hesaplama, deterministik bir program veya veri tabanı sorgusunun sonucuyla aynı güvenceye sahip değildir. Kapsam, işlem ve veri aktarımı hataları oluşabilir. Uzun girdi bağlamı ve çok aşamalı çıkarım da gecikme, token tüketimi ve hesaplama gereksinimi doğurur. Bu nedenle dil modeli tek başına bir bilgi erişim veya hesaplama sistemi olarak ele alınmamalı; uygun kaynaklar, araçlar ve doğrulama mekanizmalarıyla desteklenmelidir.
 
-RAG sistemlerinde LLM'in rolü, geri getirilen bağlamları doğrudan kopyalamak değil, kullanıcının sorusuna uygun biçimde sentezlemek, açıklamak ve gerektiğinde yapılandırılmış cevap üretmektir. Ancak modelin verilen bağlama sadık kalması, istem tasarımı ve sistem yönergeleriyle desteklenmelidir [Ouyang, 2022]. Aksi durumda model, getirilen içerikle desteklenmeyen genellemeler yapabilir. Bu nedenle RAG mimarisinde LLM seçimi kadar modelin nasıl yönlendirildiği de kritik önemdedir.
+\subsection{Bilgi Erişim Sistemleri ve Anlamsal Arama}
 
-\subsubsection{GPT Modelleri}
+Bilgi erişim (Information Retrieval, IR), kullanıcının bilgi ihtiyacıyla ilgili içeriklerin bir koleksiyondan bulunması ve sıralanması problemidir. Bu alan anahtar kelime eşleşmesinden öğrenilmiş vektör temsillerine, hibrit aramadan yeniden sıralamaya kadar farklı yöntemleri içerir. Kurumsal bilgi ihtiyaçları her zaman metinsel belge aramasıyla karşılanamadığından yapılandırılmış verilere anlamsal erişimle olan farkların da belirlenmesi gerekir.
 
-GPT modelleri, autoregressive Transformer mimarisine dayalı büyük dil modeli ailesidir. GPT serisi, metin tamamlama görevinden talimat izleyen sohbet modellerine doğru evrilmiş ve doğal dil üretiminde yaygın kullanılan bir model ailesi hâline gelmiştir [Radford, 2019; Brown, 2020]. GPT-3 ile büyük ölçekli dil modellerinin few-shot öğrenme kapasitesi görünür olmuş, daha sonraki modellerde talimat ayarlama ve insan geri bildirimiyle pekiştirmeli öğrenme yöntemleriyle kullanıcı niyetini takip etme becerisi geliştirilmiştir [Ouyang, 2022].
+\subsubsection{Geleneksel Arama ve BM25}
 
-Doküman tabanlı soru-cevap sistemlerinde GPT modelleri, güçlü dil üretimi, çok dilli destek, karmaşık talimatları işleme ve yapılandırılmış çıktı üretme yetenekleri nedeniyle tercih edilebilir. Bununla birlikte ticari API kullanımı, veri gizliliği, maliyet ve dış servis bağımlılığı gibi etkenler dikkate alınmalıdır. Bu nedenle GPT tabanlı RAG sistemleri yüksek cevap kalitesi sağlayabilse de kurumsal uygulamalarda veri politikalarıyla uyumlu biçimde tasarlanmalıdır [OpenAI, 2024].
+Anahtar kelime tabanlı aramada sorgu terimleri belge koleksiyonundaki terimlerle karşılaştırılır. Ters indeks gibi yapılar, belirli kelimeleri içeren dokümanlara erişimi destekler. BM25, terim sıklığı, terimin koleksiyondaki ayırt ediciliği ve belge uzunluğu gibi unsurları dikkate alan olasılıksal bir sıralama yöntemidir [Robertson ve Zaragoza, 2009].
 
-\subsubsection{Llama}
+Bu yaklaşım özel adlar, teknik terimler, kodlar ve tam eşleşmesi önemli ifadelerde faydalıdır. Ancak kullanıcı ile dokümanın sözcük seçimi farklı olduğunda anlam ilişkisi her zaman yakalanamayabilir. Örneğin bir belgede fazla mesai ifadesi kullanılırken kullanıcının ek çalışma süresi biçiminde sorgu girmesi, başka arama mekanizmaları bulunmadığında erişimi güçleştirebilir. Sözcük eşleşmesi ile anlamsal ilgililik aynı kavram değildir.
 
-Llama model ailesi, açık ağırlıklı büyük dil modellerinin gelişiminde önemli bir yere sahiptir [Touvron, 2023; Meta AI, 2024]. Açık veya erişilebilir ağırlıklı modeller, araştırmacıların model davranışını incelemesine, yerel veya özel altyapılarda çalıştırmasına ve belirli alanlara göre ince ayar yapmasına olanak tanır. Bu yönüyle Llama, veri gizliliğinin önemli olduğu kurumsal RAG senaryolarında güçlü bir alternatif olarak değerlendirilebilir.
+\subsubsection{Vektör Temsilleri (Embedding)}
 
-Llama tabanlı sistemlerin avantajı, geliştiricinin dağıtım ortamı üzerinde daha fazla kontrol sahibi olmasıdır. Model yerel sunucularda çalıştırılabilir, özel dokümanlar dış servislere gönderilmeden işlenebilir ve maliyet yapısı API çağrısı yerine altyapı kullanımına göre planlanabilir. Buna karşın yüksek performanslı çalıştırma için GPU kaynakları, model optimizasyonu ve bakım süreçleri gerekir. Bu nedenle Llama seçimi, teknik kapasite ve gizlilik gereksinimleriyle birlikte değerlendirilmelidir.
+Embedding, metin gibi girdilerin sayısal vektörlerle temsil edilmesini sağlar. Anlamsal aramada benzer anlamları taşıyan metinlerin vektör uzayında birbirine yakın temsil edilmesi hedeflenir. Reimers ve Gurevych'in Sentence-BERT çalışması, cümlelerin ayrı ayrı temsil edilmesini ve bu temsillerin kosinüs benzerliği ile karşılaştırılmasını mümkün kılan bir yaklaşım sunmuştur [Reimers ve Gurevych, 2019].
 
-\subsubsection{Claude}
-
-Claude, Anthropic tarafından geliştirilen ve güvenli, yönlendirilebilir ve uzun bağlamlı kullanım senaryolarına odaklanan büyük dil modeli ailesidir [Anthropic, 2024]. Claude modelleri özellikle uzun dokümanları işleme, talimat takibi ve güvenlik odaklı yanıt üretimi bağlamında literatürde ve uygulamada dikkat çekmektedir. RAG sistemleri açısından uzun bağlam kapasitesi, daha fazla doküman parçasının modele aktarılabilmesine olanak sağladığı için önemlidir.
-
-Bununla birlikte uzun bağlam kullanımı, geri getirme aşamasının önemini ortadan kaldırmaz. Çok fazla bağlam verilmesi modelin dikkatini dağıtabilir, maliyeti artırabilir ve gereksiz içeriklerin cevap kalitesini düşürmesine neden olabilir [Liu, 2024]. Bu nedenle Claude gibi uzun bağlam destekleyen modellerde dahi etkili retrieval, yeniden sıralama ve istem yapılandırması gereklidir. Claude, özellikle güvenilirlik ve kurumsal kullanım senaryolarında değerlendirilebilecek bir LLM seçeneğidir.
-
-\subsubsection{Gemini}
-
-Gemini, Google tarafından geliştirilen çok modlu büyük dil modeli ailesidir [Google DeepMind, 2024]. Metin, görüntü, kod ve farklı veri türleriyle çalışabilme potansiyeli, Gemini modellerini multimodal RAG senaryoları açısından önemli kılmaktadır. Doküman tabanlı sistemlerde yalnızca metin değil, tablo, şekil, grafik ve taranmış sayfa görüntüleri de bilgi kaynağı olabilir. Bu nedenle çok modlu model aileleri, gelecekteki RAG sistemlerinin gelişim yönlerinden biri olarak değerlendirilmektedir.
-
-Gemini tabanlı yaklaşımlar, Google ekosistemiyle entegrasyon, geniş bağlam desteği ve çok modlu yetenekler açısından avantaj sunabilir. Ancak modelin kullanım koşulları, API maliyeti, veri işleme politikaları ve uygulama altyapısıyla uyumu dikkate alınmalıdır. Bu tez kapsamında Gemini, doğrudan uygulanması zorunlu bir model olmaktan çok, RAG mimarilerinin gelecekte çok modlu belge anlama yönünde nasıl genişleyebileceğini gösteren önemli bir model ailesi olarak ele alınmaktadır.
-
-\subsection{Doğal Dil İşleme (NLP)}
-
-Doğal dil işleme, insan dilinin bilgisayar sistemleri tarafından analiz edilmesi, temsil edilmesi, anlaşılması ve üretilmesiyle ilgilenen yapay zeka alt alanıdır [Jurafsky, 2023]. NLP sistemleri, metin temizleme, tokenization, sözdizimsel çözümleme, anlamsal temsil, bilgi çıkarımı, duygu analizi, metin sınıflandırma, özetleme ve soru-cevap gibi çok çeşitli görevleri kapsar. Doküman tabanlı RAG sistemleri NLP'nin birçok bileşenini bir arada kullanır.
-
-Türkçe NLP açısından özel önem taşır. Türkçenin eklemeli yapısı, kelimelerin çok sayıda biçimbirimsel varyasyon üretmesine neden olur. Bu durum, anahtar kelime tabanlı arama sistemlerinde eşleşme sorunları yaratabilir; çünkü aynı kökten türeyen farklı biçimler doğrudan aynı kelime olarak algılanmayabilir [Oflazer, 2014]. Modern embedding tabanlı yaklaşımlar bu sorunu kısmen azaltır; ancak tokenization, modelin eğitim verisi ve çok dilli temsil kapasitesi hâlâ performansı etkileyen faktörlerdir.
-
-\subsubsection{Metin İşleme}
-
-Metin işleme, ham doküman içeriğinin analize uygun hâle getirilmesi sürecidir. Bu süreç; karakter kodlaması düzeltme, gereksiz boşlukların temizlenmesi, satır sonlarının düzenlenmesi, başlık ve dipnot ayrımı, tablo içeriklerinin işlenmesi ve dilsel normalizasyon gibi adımları içerebilir [Manning, 2008]. PDF dokümanlarında metin işleme özellikle zordur; çünkü PDF formatı metni semantik bir yapıdan çok görsel yerleşim nesneleri olarak saklayabilir. Bu nedenle paragraf akışı, sütun düzeni, sayfa numarası ve tablo yapısı doğru çıkarılamayabilir.
-
-RAG sistemlerinde metin işleme kalitesi doğrudan retrieval kalitesini etkiler. Hatalı ayrıştırılmış veya bağlamı bozulmuş metin parçaları embedding aşamasında yanlış temsiller üretebilir. Bu durum, kullanıcı sorusuyla ilgisiz parçaların geri getirilmesine ve LLM'in yanlış cevap üretmesine neden olabilir. Dolayısıyla metin işleme, yalnızca ön hazırlık adımı değil, sistem başarımını belirleyen temel bileşenlerden biridir.
-
-\subsubsection{Tokenization}
-
-Tokenization, metnin model tarafından işlenebilecek daha küçük birimlere ayrılmasıdır. Bu birimler kelime, alt kelime, karakter veya byte düzeyinde olabilir [Sennrich, 2016]. Modern büyük dil modelleri çoğunlukla alt kelime tokenization yöntemlerini kullanır. Bu yöntemler, nadir kelimeleri veya farklı eklerle türetilmiş biçimleri daha küçük parçalara ayırarak sözlük dışı kelime problemini azaltır.
-
-Türkçe gibi eklemeli dillerde tokenization stratejisi özel önem taşır. Aynı kökten türetilen uzun kelimeler, alt kelime düzeyinde farklı parçalara ayrılabilir. Bu durum hem embedding temsillerini hem de LLM'in bağlamı işleme biçimini etkiler. RAG sistemlerinde chunk boyutu çoğu zaman token sayısına göre belirlendiğinden, tokenization yalnızca model içi bir işlem değil, doküman parçalama stratejisinin de temel belirleyicisidir [Kudo, 2018].
-
-\subsubsection{Embedding (Gömülüm / Vektör Temsili)}
-
-Embedding, metinlerin anlamsal özelliklerini sayısal vektörler olarak temsil etme yaklaşımıdır. Word2Vec, GloVe, BERT ve Sentence-BERT gibi modeller, kelime veya cümle düzeyinde vektör temsilleri üretmek için kullanılmıştır [Mikolov, 2013; Pennington, 2014; Devlin, 2019; Reimers, 2019]. RAG sistemlerinde embedding modelleri, kullanıcı sorgusu ile doküman parçaları arasındaki semantik benzerliği hesaplamanın temel aracıdır.
-
-Bir embedding modeli, benzer anlam taşıyan metinleri vektör uzayında birbirine yakın konumlandırmayı hedefler. Benzerlik genellikle kosinüs benzerliği ile ölçülür:
+Sorgu vektörü $\mathbf{q}$ ve doküman parçası vektörü $\mathbf{d}$ sıfırdan farklı olmak üzere kosinüs benzerliği aşağıdaki gibi ifade edilir:
 
 \begin{equation}
-\cos(\theta)=\frac{\mathbf{q}\cdot\mathbf{d}}{\|\mathbf{q}\|\|\mathbf{d}\|}
+\operatorname{cos}(\mathbf{q},\mathbf{d})
+=\frac{\mathbf{q}\cdot\mathbf{d}}
+{\lVert\mathbf{q}\rVert_2\,\lVert\mathbf{d}\rVert_2}.
+\label{eq:lit-cosine}
 \end{equation}
 
-Burada $\mathbf{q}$ sorgu vektörünü, $\mathbf{d}$ doküman parçası vektörünü göstermektedir. Kosinüs benzerliği 1'e yaklaştıkça iki metnin anlamsal olarak daha yakın olduğu varsayılır. RAG sistemlerinde embedding kalitesi düşük olduğunda en güçlü LLM dahi yanlış bağlamla besleneceği için cevap kalitesi düşebilir. Bu nedenle embedding modeli seçimi sistem tasarımında kritik bir karardır.
+Yüksek benzerlik puanı seçilen temsil uzayında sorgu ile içerik arasında yakınlık bulunduğunu gösterir. Ancak bu puan içeriğin doğru, güncel veya sorunun tamamını yanıtlamaya yeterli olduğunu tek başına kanıtlamaz. Şekil~\ref{fig:lit-embedding} temsili bir çizimdir; gerçek embedding koordinatları veya deney ölçümü değildir.
 
-\subsection{Bilgi Erişim Sistemleri}
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[dashed,green!55!black,fill=green!7] (2.9,1.6) ellipse (2.65cm and 1.25cm);
+\draw[dashed,blue!65!black,fill=blue!5] (9.2,1.6) ellipse (2.35cm and 1.25cm);
+\fill[green!55!black] (2.8,2.2) circle (2pt) node[above] {Fazla mesai};
+\fill[green!55!black] (1.5,1.35) circle (2pt) node[below] {Ek çalışma};
+\fill[green!55!black] (4.0,1.15) circle (2pt) node[below] {Overtime};
+\fill[blue!65!black] (8.2,2.2) circle (2pt) node[above] {İzin};
+\fill[blue!65!black] (10.2,1.8) circle (2pt) node[above] {Tatil};
+\fill[blue!65!black] (9.0,1.0) circle (2pt) node[below] {Leave};
+\end{tikzpicture}
+\caption{Anlamsal yakınlığın varsayımsal iki boyutlu gösterimi (yazarın çizimi; ölçüm değildir).}
+\label{fig:lit-embedding}
+\end{figure}
 
-Bilgi erişim sistemleri, kullanıcının bilgi ihtiyacına uygun belgeleri veya belge parçalarını büyük koleksiyonlar içinden bulmayı amaçlayan sistemlerdir [Manning, 2008]. Klasik bilgi erişim kuramı; indeksleme, sorgu işleme, belge sıralama ve değerlendirme metrikleri üzerine kuruludur. Arama motorları, dijital kütüphaneler ve kurumsal doküman yönetim sistemleri bu alanın uygulama örnekleridir.
+\subsubsection{Vektör Araması ve İndeksleme}
 
-RAG yaklaşımı, bilgi erişim sistemlerini üretici dil modelleriyle birleştirir. Bu nedenle RAG'in başarısı yalnızca LLM'in dil üretim yeteneğine değil, geri getirilen belgelerin doğruluğuna bağlıdır. Retrieval aşamasında ilgili belge parçaları bulunamazsa, üretim aşaması eksik veya hatalı bağlamla gerçekleştirilir. Literatürde bu sorun ``retrieval bottleneck'' olarak tartışılmaktadır [Gao, 2023]. Bu nedenle bilgi erişim ilkelerinin RAG sistem tasarımında merkezi bir rolü vardır.
+Vektör aramasında dokümanların veya doküman parçalarının temsilleri bir indeks içinde tutulur. Sorgu için üretilen temsil bu indeks içindeki adaylarla karşılaştırılır ve en yakın $k$ sonuç seçilir (Top-$k$ retrieval). Karpukhin ve arkadaşlarının Dense Passage Retrieval yaklaşımında sorgular ile pasajlar ayrı kodlayıcılarla yoğun vektör temsillerine dönüştürülerek bilgi erişimi gerçekleştirilmiştir [Karpukhin, 2020].
 
-\subsubsection{Geleneksel Arama Sistemleri}
+Veri koleksiyonu büyüdükçe tüm vektörlerin karşılaştırılması hesaplama maliyetini artırabilir. Yaklaşık en yakın komşu arama yöntemleri, erişim hızını ve geri getirme başarımını dengelemeyi hedefler. HNSW (Hierarchical Navigable Small World), komşuluk ilişkilerini çok katmanlı bir çizge üzerinden düzenleyen bu tür yöntemlerden biridir [Malkov ve Yashunin, 2020]. Üst veri (metadata) filtreleri belge türü, tarih veya benzer koşullarla aday kapsamını daraltabilir; erişim izinleri ise ayrıca yetkilendirme katmanında uygulanmalıdır. Bu teknikler literatür kapsamında ele alınmaktadır; araştırma sisteminde kullanılan indeks, filtre ve parametreler gerçekleştirim bölümünde açıklanacaktır.
 
-Geleneksel arama sistemleri, belgeleri çoğunlukla ters indeks yapılarıyla temsil eder. Kullanıcı sorgusunda geçen terimler, bu terimlerin bulunduğu belgelerle eşleştirilir ve belgeler belirli sıralama fonksiyonlarıyla listelenir [Manning, 2008]. TF-IDF ve BM25 gibi yöntemler, terim sıklığı ve belge içindeki ayırt edicilik düzeyine göre belge önemini hesaplar [Robertson, 2009].
+\subsubsection{Hibrit Arama}
 
-Bu sistemler hızlı, açıklanabilir ve büyük koleksiyonlarda ölçeklenebilir olmaları nedeniyle hâlâ yaygın biçimde kullanılmaktadır. Ancak semantik ilişkiyi sınırlı ölçüde yakalayabilirler. Kullanıcı sorgusu ile dokümanda geçen ifadeler farklı kelimelerle kurulmuşsa, geleneksel arama ilgili içeriği kaçırabilir. Bu sınırlılık, doküman tabanlı soru-cevap sistemlerinde semantik arama ve RAG yaklaşımlarının gelişmesine zemin hazırlamıştır.
+Hibrit arama (Hybrid Search), anahtar kelime tabanlı ve vektör tabanlı aramanın birbirini tamamlayabileceği durumlarda iki yaklaşımın sonuçlarını bir araya getirir. Belirli bir teknik terimin bulunması sözcük düzeyinde eşleşmeyi değerli kılarken, aynı bilginin farklı biçimde ifade edilmesi anlamsal aramanın önemini artırır.
 
-\subsubsection{Anahtar Kelime Tabanlı Yaklaşımlar}
+Farklı yöntemlerden gelen puanlar doğrudan karşılaştırılabilir olmayabilir. Reciprocal Rank Fusion (RRF), puan ölçekleri yerine adayların sıralamadaki konumlarından yararlanan bir birleştirme yöntemidir [Cormack ve arkadaşları, 2009]. Bir dokümanın birleştirilmiş puanı şu şekilde gösterilebilir:
 
-Anahtar kelime tabanlı yaklaşımlar, kullanıcının bilgi ihtiyacını belirli kelimeler veya kelime öbekleri üzerinden ifade ettiğini varsayar. Bu yaklaşımlar, özellikle teknik terimlerin açıkça geçtiği dokümanlarda etkili olabilir. Örneğin bir yönetmelikte belirli bir madde numarası veya kavram aranıyorsa anahtar kelime arama hızlı sonuç verebilir. Ayrıca bu sistemlerin sonuçları kullanıcıya açıklanabilir; çünkü hangi kelimelerin eşleştiği görülebilir.
+\begin{equation}
+\operatorname{RRF}(d)=
+\sum_{j:\,d\in R_j} \frac{1}{c+r_j(d)}.
+\label{eq:lit-rrf}
+\end{equation}
 
-Bununla birlikte anahtar kelime tabanlı arama, kullanıcı niyetini ve bağlamsal anlamı anlamakta zayıftır. Eş anlamlılar, dolaylı ifadeler, soru cümleleri, uzun bağlam gerektiren talepler ve çoklu belge sentezi gerektiren durumlar bu yaklaşımlar için zorluk oluşturur [Manning, 2008]. RAG sistemleri, anahtar kelime aramanın açıklanabilirliğini semantik arama ve LLM tabanlı cevap üretimiyle genişletmeyi hedefler. Bazı modern sistemlerde hibrit arama kullanılarak BM25 tabanlı sonuçlar ile embedding tabanlı sonuçlar birlikte değerlendirilir [Gao, 2023].
+Burada $R_j$ ilgili arama sisteminin sonuç listesi, $r_j(d)$ dokümanın bu listedeki sırası ve $c$ pozitif bir düzenleme sabitidir. Birden fazla listede üst sıralarda yer alan sonuçlar bu yöntemle desteklenir. Bununla birlikte hibrit aramanın tekil yöntemlere göre başarımı veri türü, sorgu biçimi ve değerlendirme koşullarına bağlıdır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=3.8cm,minimum height=0.8cm,fill=gray!7}]
+\node[box] (q) at (0,0) {Kullanıcı sorgusu};
+\node[box,fill=blue!8] (s) at (-3,-1.4) {Anahtar kelime araması\\BM25};
+\node[box,fill=green!8] (v) at (3,-1.4) {Anlamsal arama\\Vektör benzerliği};
+\node[box] (f) at (0,-2.9) {Sıralamaların birleştirilmesi};
+\node[box] (r) at (0,-4.2) {Yeniden sıralama};
+\node[box] (a) at (0,-5.5) {Seçilen ilgili içerikler};
+\draw[->,thick] (q) -- (s);
+\draw[->,thick] (q) -- (v);
+\draw[->,thick] (s) -- (f);
+\draw[->,thick] (v) -- (f);
+\draw[->,thick] (f) -- (r);
+\draw[->,thick] (r) -- (a);
+\end{tikzpicture}
+\caption{Hibrit arama ve yeniden sıralama için örnek kavramsal iş akışı (yazarın çizimi).}
+\label{fig:lit-hybrid}
+\end{figure}
+
+\subsubsection{Yeniden Sıralama (Reranking)}
+
+İlk geri getirme aşamasında seçilen adaylar farklı düzeylerde ilgililik taşıyabilir. Yeniden sıralama, adayların sorguyla ilişkisini daha ayrıntılı değerlendirmeyi ve ilk sıralamayı iyileştirmeyi amaçlar. Nogueira ve Cho, BERT tabanlı bir modeli sorgu-pasaj ilgililiğinin belirlenmesi için kullanmıştır [Nogueira ve Cho, 2019].
+
+İki aşamalı yaklaşımda hızlı ilk arama geniş aday kümesi oluştururken daha ayrıntılı bir model sınırlı sayıdaki aday üzerinde çalışabilir. Ek çıkarım işlemi gecikme ve hesaplama maliyetini artırabileceğinden aday sayısı ve yeniden sıralama stratejisi uygulama koşullarına göre seçilmelidir. Yeniden sıralama, ilk aşamada hiç getirilmeyen bir dokümana erişimi tek başına sağlayamaz.
+
+\subsubsection{Anlamsal Arama ve Semantik Katman Arasındaki Fark}
+
+Semantic Search (anlamsal arama), metin veya temsil edilebilir diğer içerikler arasındaki anlamsal ilgililiği belirlemeyi amaçlar. Semantic Layer (semantik katman) ise yapılandırılmış verilerin iş anlamını, varlıklarını, ilişkilerini, boyutlarını ve ölçütlerini tutarlı biçimde tanımlayan bir erişim katmanıdır. Örneğin dbt Semantic Layer teknik dokümantasyonu, ölçütlerin merkezi tanımlanması ve ilgili sorguların üretilmesini açıklamaktadır [dbt Labs, t.y.]. Bu, akademik deney sonucu değil, teknik bir uygulama örneğidir.
+
+Text-to-SQL, doğal dildeki isteklerin SQL sorgularına dönüştürülmesini ele alan ayrı fakat ilişkili bir araştırma alanıdır. Yu ve arkadaşlarının Spider çalışması, karmaşık sorguların farklı veri tabanı şemalarında oluşturulması problemini inceleyen bir değerlendirme ortamı sunar [Yu, 2018]. Semantik katman, doğru ölçütün ve iş kuralının belirlenmesine yardımcı olabilir; bu durum üretilen SQL sorgusunun otomatik olarak doğru olduğu anlamına gelmez.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Anlamsal arama ile semantik veri katmanının kavramsal karşılaştırması}
+\label{tab:lit-search-semantic-layer}
+\begin{tabular}{p{0.20\textwidth}p{0.35\textwidth}p{0.35\textwidth}}
+\toprule
+\textbf{Ölçüt} & \textbf{Anlamsal arama} & \textbf{Semantik katman} \\
+\midrule
+Kaynak & Dokümanlar ve metin içerikleri & Yapılandırılmış veri ve veri modelleri \\
+Erişim biçimi & Öğrenilmiş temsiller ve benzerlik & Varlıklar, ilişkiler, ölçütler ve sorgular \\
+Çıktı & İlgili pasajlar ve kaynak bilgisi & Kayıtlar, ölçüt değerleri ve tablolar \\
+Hesaplama & Temel işlevi değildir & Sorgu veya hesaplama motoru üzerinden \\
+Örnek ihtiyaç & Fazla mesai politikası nedir? & Geçen ay toplam fazla mesai süresi nedir? \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Bilgi Kaynağı Seçimi ve Çok Kaynaklı İhtiyaçlar}
+
+Tek bir sorgu, ilgili metnin bulunmasından daha geniş bir işlem gerektirebilir. Varsayımsal bir kurumsal örnek olarak “Hangi birimler kurum politikasında tanımlanan fazla mesai sınırını aşmıştır?” sorusu ele alınabilir. İlk adımda politika ve kapsamı dokümanlardan belirlenmeli, ardından geçerli döneme ait kayıtlar uygun ölçüt ve filtrelerle sorgulanmalıdır. Hesaplama sonucunda elde edilen değerler sınırlarla karşılaştırılmalı ve son yanıt hem politika kaynağına hem hesaplama sonucuna dayanmalıdır. Bu örnek gerçek kurumsal veri veya deney sonucu içermez.
+
+Bu problem, doküman araması ile yapılandırılmış veri erişiminin birbirinin alternatifi olmak zorunda olmadığını gösterir. Bilgi kaynağının seçimi, sorgunun alt görevlere ayrılması, güvenilir hesaplamanın yürütülmesi ve farklı kanıtların ilişkilendirilmesi, sonraki bölümlerde RAG ve ajan tabanlı mimariler bağlamında incelenecektir.
+
+% Following legacy subsections are retained pending the next author review.
 
 \subsection{Retrieval-Augmented Generation (RAG) -- Getirmeyle Zenginleştirilmiş Üretim}
 
