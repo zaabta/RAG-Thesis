@@ -1,0 +1,121 @@
+\textbf{Taslak -- içerik ve iddialar doğrulanmayı beklemektedir.}
+
+\section{RAG ve Çok Modlu Doküman İşleme}
+
+Bu bölümde, doküman tabanlı soru-cevap sistemi için önerilen RAG mimarisinin yazılım bileşenleri ve gerçekleştirme ayrıntıları açıklanmaktadır. Önceki bölümlerde kuramsal temelleri ve teknoloji seçenekleri sunulan yaklaşım, bu bölümde uygulamaya dönük bir sistem tasarımına dönüştürülmektedir. Sistem, kullanıcının PDF dokümanlarını yükleyebildiği, bu dokümanların otomatik olarak işlenip vektör veritabanına aktarıldığı ve daha sonra doğal dilde sorulan sorulara kaynak destekli cevaplar üretildiği uçtan uca bir yapı olarak ele alınmaktadır [Lewis, 2020; Gao, 2023].
+
+Gerçekleştirme yaklaşımı, modüler mimari ilkesine dayanmaktadır. Bu ilkeye göre doküman yükleme, metin çıkarma, embedding oluşturma, bilgi geri getirme, istem oluşturma, cevap üretme ve kullanıcı arayüzü bağımsız fakat birbiriyle uyumlu modüller şeklinde tasarlanır. Böylece sistemin bir bileşeni değiştirildiğinde tüm mimarinin yeniden kurulması gerekmez. Örneğin OpenAI Embeddings yerine BGE modeli, ChromaDB yerine Qdrant veya GPT-4o yerine Llama 3 kullanılmak istendiğinde yalnızca ilgili adaptör katmanı güncellenebilir. Bu tasarım, akademik deney yapılabilirliği ve üretim ortamına uyarlanabilirlik açısından önemlidir.
+
+\subsection{Genel Mimari}
+
+Genel mimari, istemci katmanı, uygulama servis katmanı, yapay zeka servis katmanı ve veri saklama katmanı olmak üzere dört ana katmandan oluşmaktadır. İstemci katmanı, kullanıcının doküman yüklediği, soru sorduğu, cevapları ve kaynakları görüntülediği web arayüzünü temsil eder. Uygulama servis katmanı, dosya yükleme, oturum yönetimi, sorgu yönlendirme, hata yönetimi ve API uç noktalarını içerir. Yapay zeka servis katmanı, embedding üretimi, retrieval, yeniden sıralama, prompt engineering ve LLM entegrasyonu gibi görevleri yürütür. Veri saklama katmanı ise orijinal dosyalar, ayrıştırılmış metinler, chunk kayıtları, metadata, embedding vektörleri ve soru-cevap geçmişini saklar.
+
+Bu mimari, RAG sistemlerinde görülen iki temel akışı destekler. Birinci akış indeksleme akışıdır. Kullanıcı bir PDF yüklediğinde sistem dosyayı geçici olarak alır, güvenlik ve dosya türü kontrollerini yapar, metni çıkarır, chunk'lara böler, metadata üretir, embedding vektörlerini hesaplar ve vektör veritabanına kaydeder. İkinci akış soru-cevap akışıdır. Kullanıcı soru sorduğunda sistem soruyu embedding vektörüne dönüştürür, en ilgili chunk'ları bulur, gerekirse yeniden sıralar, bağlamı prompt içine yerleştirir ve büyük dil modelinden cevap alır.
+
+Bu sistemde katmanlar arası veri akışı açık ve izlenebilir olmalıdır. Her cevabın hangi doküman parçasına dayandığı, hangi benzerlik skoruyla seçildiği ve hangi prompt şablonuyla üretildiği kaydedildiğinde sistemin denetlenebilirliği artar. Bu yaklaşım, üretici yapay zeka sistemlerinde güvenilirlik ve açıklanabilirlik sorunlarını azaltmaya katkı sağlar [Ji, 2023].
+
+\subsection{Doküman Yükleme Modülü}
+
+Doküman yükleme modülü, kullanıcının sisteme PDF dosyalarını eklediği ilk temas noktasıdır. Bu modülün temel görevi, dosyanın biçimini doğrulamak, boyut sınırlarını kontrol etmek, dosyayı güvenli biçimde almak ve sonraki işleme hattına iletmektir. Yükleme işlemi yalnızca teknik bir dosya transferi olarak görülmemelidir; çünkü hatalı, eksik veya desteklenmeyen dosyalar tüm RAG işlem hattının başarısını olumsuz etkileyebilir. Bu nedenle modül, kabul edilebilir dosya türleri, maksimum dosya boyutu, sayfa sayısı sınırı ve metin çıkarılabilirlik durumu gibi kontrolleri içermelidir.
+
+Doküman yüklendiğinde sisteme benzersiz bir \textit{document\_id} atanır. Bu kimlik, dokümanın tüm chunk'ları, metadata kayıtları ve embedding vektörleriyle ilişkilendirilmesini sağlar. Dosya adı, yükleme tarihi, kullanıcı kimliği, doküman türü ve işlem durumu gibi bilgiler kayıt altına alınır. İşlem durumu örneğin \textit{uploaded}, \textit{parsing}, \textit{chunking}, \textit{embedded}, \textit{indexed} veya \textit{failed} biçiminde tutulabilir. Bu durum bilgisi, kullanıcı arayüzünde ilerleme takibi ve hata bildirimleri için kullanılabilir.
+
+Bu modül ayrıca doküman güvenliği açısından da önemlidir. Zararlı dosya yüklemelerini engellemek, dosya uzantısı ile gerçek MIME türünü karşılaştırmak ve kullanıcıların yalnızca yetkili oldukları dokümanlara erişmesini sağlamak gerekir. Akademik prototiplerde bu kontroller basitleştirilebilir; ancak kurumsal kullanımda erişim kontrolü, denetim kayıtları ve veri saklama politikaları tasarımın ayrılmaz parçası olmalıdır.
+
+\subsection{Embedding Oluşturma Modülü}
+
+Embedding oluşturma modülü, ayrıştırılmış ve chunk'lara bölünmüş metin parçalarını sayısal vektör temsillerine dönüştürür. Bu modül, RAG sisteminin semantik arama yeteneğini belirleyen temel bileşenlerden biridir. Her chunk için embedding hesaplanırken chunk metni ile birlikte gerekirse başlık, bölüm adı veya kısa bağlamsal özet de modele verilebilir. Böylece yalnızca paragraf içeriği değil, paragrafın doküman içindeki konumu da temsil sürecine kısmen yansıtılabilir [Reimers, 2019; Gao, 2023].
+
+Embedding oluşturma süreci toplu veya çevrim içi biçimde yürütülebilir. Toplu işlemde çok sayıda chunk belirli aralıklarla veya doküman yükleme sonrasında birlikte vektörleştirilir. Çevrim içi işlemde ise her chunk oluşturulduktan hemen sonra embedding hesaplanır. Büyük dokümanlarda toplu işlem daha verimli olabilir; ancak kullanıcıya anlık ilerleme göstermek için parçalı işlem mantığı da kullanılabilir. API tabanlı embedding modellerinde hız sınırları, token maliyeti ve hata tekrar denemeleri dikkate alınmalıdır. Yerel modellerde ise GPU/CPU kullanımı ve bellek yönetimi önemlidir.
+
+Modülün çıktısı genellikle şu alanları içerir: \textit{chunk\_id}, \textit{document\_id}, \textit{text}, \textit{embedding}, \textit{metadata} ve \textit{created\_at}. Embedding vektörü, vektör veritabanına kaydedilirken metadata alanları da birlikte saklanmalıdır. Böylece retrieval aşamasında hem semantik benzerlik hem de filtreleme kullanılabilir. Aynı doküman yeniden yüklendiğinde veya güncellendiğinde eski embedding kayıtlarının nasıl yönetileceği de sistem tasarımında belirlenmelidir. Versiyonlama, özellikle akademik veya kurumsal dokümanlarda önemlidir.
+
+\subsection{Bilgi Geri Getirme Modülü (Retrieval)}
+
+Bilgi geri getirme modülü, kullanıcının sorusuyla en ilgili doküman parçalarını bulur. Kullanıcı sorusu önce embedding modeline gönderilir ve sorgu vektörü elde edilir. Ardından vektör veritabanında kosinüs benzerliği, iç çarpım veya Öklid uzaklığı gibi bir ölçüt kullanılarak en yakın chunk'lar aranır. Tipik olarak ilk $k$ sonuç seçilir. Bu işlem aşağıdaki şekilde ifade edilebilir:
+
+\begin{equation}
+D_k(q)=\operatorname{TopK}_{d_i \in D}\, sim(E(q), E(d_i))
+\end{equation}
+
+Burada $q$ kullanıcı sorusunu, $D$ doküman parçası kümesini, $E(\cdot)$ embedding fonksiyonunu ve $sim(\cdot)$ benzerlik fonksiyonunu göstermektedir. $D_k(q)$ ise sorguya en yakın $k$ doküman parçasından oluşan sonuç kümesidir.
+
+Retrieval modülü yalnızca en yakın vektörleri döndürmekle sınırlı kalmamalıdır. İlk aşamada geniş bir aday küme getirilebilir; daha sonra yeniden sıralama modeli, metadata filtreleri veya skor eşikleri kullanılarak sonuçlar iyileştirilebilir [Karpukhin, 2020; Izacard, 2021]. Örneğin kullanıcı belirli bir doküman adı içinde arama yapmak istiyorsa metadata filtresi uygulanabilir. Benzerlik skoru belirli bir eşiğin altındaysa sistem cevap üretmek yerine yeterli kaynak bulunamadığını bildirebilir. Bu davranış, halüsinasyon riskini azaltır.
+
+Geri getirilen chunk'ların sırası ve biçimi de önemlidir. LLM'e verilecek bağlam genellikle en yüksek skorlu parçalardan oluşur; ancak aynı dokümandan gelen ardışık chunk'lar birleştirilebilir. Böylece parçalar arası bağlam kopması azaltılır. Ayrıca her chunk'ın başına kaynak bilgisi eklenerek modelin cevapta kaynak göstermesi kolaylaştırılabilir.
+
+\subsection{İstem Mühendisliği (Prompt Engineering)}
+
+İstem mühendisliği, büyük dil modelinin verilen bağlamı nasıl kullanacağını, hangi biçimde cevap üreteceğini ve belirsizlik durumlarında nasıl davranacağını belirleyen tasarım sürecidir. RAG sistemlerinde prompt, kullanıcı sorusunu ve geri getirilen doküman parçalarını bir araya getiren kritik bir ara katmandır. İyi tasarlanmış bir prompt, modelin kaynak dışı bilgi eklemesini sınırlandırır, cevapların akademik ve tutarlı olmasını sağlar ve kaynak gösterimini teşvik eder [Ouyang, 2022; Gao, 2023].
+
+Bu çalışmada önerilen temel sistem istemi aşağıdaki gibidir:
+
+\begin{verbatim}
+Sen doküman tabanlı bir akademik soru-cevap asistanısın.
+Yalnızca verilen bağlam parçalarını kullanarak cevap ver.
+Bağlamda açıkça bulunmayan bilgileri tahmin etme.
+Cevabın sonunda kullandığın kaynak parçaları [Kaynak: dosya, sayfa]
+biçiminde belirt. Eğer yeterli bilgi yoksa bunu açıkça söyle.
+\end{verbatim}
+
+Kullanıcı sorusu ve bağlamın birleştirildiği örnek prompt şablonu ise şu şekilde tasarlanabilir:
+
+\begin{verbatim}
+Soru:
+{user_question}
+
+Bağlam Parçaları:
+[1] Dosya: {file_name}, Sayfa: {page_number}
+{chunk_text_1}
+
+[2] Dosya: {file_name}, Sayfa: {page_number}
+{chunk_text_2}
+
+Görev:
+Yukarıdaki bağlama dayanarak soruya Türkçe, açık ve akademik bir
+üslupla cevap ver. Cevapta bağlam dışı bilgi kullanma. İlgili kaynakları
+cevabın sonunda listele.
+\end{verbatim}
+
+Daha kısa ve maddeli cevap gerektiren durumlar için alternatif bir prompt kullanılabilir:
+
+\begin{verbatim}
+Verilen doküman parçalarına göre soruyu en fazla beş maddeyle cevapla.
+Her madde doğrudan kaynak bağlamına dayanmalıdır. Kaynakta desteklenmeyen
+çıkarımları yazma.
+\end{verbatim}
+
+Bu prompt stratejileri, sistemin cevap üretimini denetimli hâle getirir. Ancak prompt mühendisliği tek başına yeterli değildir. Retrieval kalitesi düşükse veya bağlam eksikse model doğru cevap üretmekte zorlanır. Bu nedenle prompt tasarımı retrieval, metadata ve cevap doğrulama mekanizmalarıyla birlikte düşünülmelidir.
+
+\subsection{Cevap Üretim Modülü}
+
+Cevap üretim modülü, geri getirilen bağlam ve prompt şablonu doğrultusunda büyük dil modelinden yanıt alır. Bu modülün temel amacı, kullanıcıya yalnızca akıcı bir metin sunmak değil, aynı zamanda cevabın kaynak dayanaklarını göstermek ve belirsizlikleri açıkça ifade etmektir. Modelin cevabı, sistem tarafından sonradan işlenebilir. Örneğin kaynak etiketleri ayrıştırılabilir, cevap uzunluğu kontrol edilebilir, yasaklı ifade veya kaynak dışı iddia kontrolü yapılabilir.
+
+Cevap üretiminde sıcaklık (temperature), maksimum token sayısı, sistem mesajı ve çıktı formatı gibi parametreler önemlidir. Akademik ve kaynaklı soru-cevap sistemlerinde düşük veya orta sıcaklık değerleri tercih edilmelidir; çünkü amaç yaratıcı çeşitlilik değil, tutarlı ve kaynakla uyumlu cevap üretmektir. Maksimum token sayısı, cevabın gereğinden uzun olmasını engelleyecek fakat yeterli açıklamayı sağlayacak biçimde belirlenmelidir.
+
+Modül, üç farklı cevap durumu üretebilmelidir. Birinci durumda yeterli bağlam bulunur ve model kaynaklı cevap üretir. İkinci durumda bağlam kısmen yeterlidir; sistem cevabı sınırlı güvenle üretir ve eksik noktaları belirtir. Üçüncü durumda yeterli bağlam yoktur; sistem cevap üretmek yerine ``Yüklenen dokümanlarda bu soruyu yanıtlamak için yeterli bilgi bulunamamıştır'' benzeri bir yanıt verir. Bu yaklaşım, RAG sistemlerinde güvenilirliği artıran önemli bir güvenlik mekanizmasıdır [Ji, 2023].
+
+\subsection{Kullanıcı Arayüzü}
+
+Kullanıcı arayüzü, sistemin araştırmacılar ve öğrenciler tarafından etkin biçimde kullanılmasını sağlayan katmandır. Bu çalışma kapsamında arayüz için Next.js tabanlı bir web uygulaması önerilmektedir. Next.js, React ekosistemine dayanması, sunucu tarafı işlemlerle istemci tarafı etkileşimi birlikte desteklemesi ve API route yapılarıyla hızlı prototiplemeye uygun olması nedeniyle tercih edilebilir. Alternatif olarak Vue.js veya klasik React uygulaması da kullanılabilir; ancak Next.js, doküman yükleme, sohbet arayüzü ve kaynak görüntüleme bileşenlerini tek bir proje yapısında birleştirmek için güçlü bir seçenek sunar.
+
+Arayüz üç ana bölümden oluşmalıdır. Birinci bölüm doküman yönetim panelidir. Bu panelde kullanıcı PDF yükleyebilir, yüklenen dokümanları listeleyebilir, işleme durumunu görebilir ve gerekirse dokümanları silebilir. İkinci bölüm soru-cevap ekranıdır. Bu ekranda kullanıcı doğal dilde soru sorar, sistem cevabı üretir ve cevabın altında kullanılan kaynak parçalarını gösterir. Üçüncü bölüm kaynak inceleme alanıdır. Kullanıcı cevapta belirtilen kaynağa tıkladığında ilgili doküman adı, sayfa numarası ve chunk metni görüntülenmelidir.
+
+Kullanıcı deneyimi açısından sistemin şeffaf olması önemlidir. Kullanıcı yalnızca cevap metnini değil, cevabın hangi kaynaklara dayandığını, benzerlik skorlarını ve gerekirse sistemin neden cevap veremediğini görebilmelidir. Ayrıca uzun cevaplar için özetleme, kaynaklara göre filtreleme, konuşma geçmişi, doküman bazlı arama ve cevapları dışa aktarma gibi özellikler gelecekte eklenebilir. Bu arayüz yaklaşımı, RAG sistemini yalnızca teknik bir API olmaktan çıkararak araştırmacıların günlük çalışma süreçlerine entegre edilebilir bir araç hâline getirir.
+
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering Şekil 4.1 için veri akış diyagramı yer tutucusu: Yükleme $\rightarrow$ Ayrıştırma $\rightarrow$ Embedding $\rightarrow$ Retrieval $\rightarrow$ Cevap}}
+\caption{Bu şekil, sistem modülleri arasındaki veri akışını özetlemektedir. Doküman yükleme modülü ham PDF dosyalarını alır, ayrıştırma modülü metin üretir, embedding modülü vektörleri oluşturur ve retrieval modülü ilgili bağlamları seçer. Prompt ve cevap üretim modülleri, seçilen kaynakları kullanarak kullanıcıya izlenebilir yanıt sunar. Bu yapı, sistemin uçtan uca izlenebilirliğini açık biçimde gösterir.}
+\label{fig:module_data_flow}
+\end{figure}
+
+\textbf{Bölüm 4 için önerilen şekil ve tablolar:}
+\begin{itemize}
+    \item \textbf{Şekil 4.1:} Doküman yükleme, embedding, retrieval ve cevap üretim modüllerini gösteren bileşen diyagramı.
+    \item \textbf{Şekil 4.2:} Kullanıcı sorusundan kaynaklı cevaba kadar gerçekleşen sıra diyagramı.
+    \item \textbf{Tablo 4.1:} Sistem modüllerinin girdileri, çıktıları ve temel sorumlulukları.
+\end{itemize}
+
+

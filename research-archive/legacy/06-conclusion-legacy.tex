@@ -1,0 +1,57 @@
+\section{Sonuç ve Öneriler}
+
+Bu çalışmada, doküman tabanlı soru-cevap sistemleri için Retrieval-Augmented Generation (RAG) yaklaşımının tasarımı ve gerçekleştirilmesi kuramsal, mimari ve deneysel yönleriyle ele alınmıştır. Çalışmanın temel çıkış noktası, geleneksel doküman arama sistemlerinin kullanıcıların doğal dilde ifade ettiği karmaşık bilgi ihtiyaçlarını karşılamada sınırlı kalmasıdır. Anahtar kelime tabanlı arama yaklaşımları, belirli terimlerin geçtiği belgeleri hızlı biçimde bulabilse de eş anlamlılık, bağlam, kullanıcı niyeti ve çoklu belge sentezi gerektiren durumlarda yeterli performans göstermeyebilir [Manning, 2008; Robertson, 2009]. Büyük dil modelleri ise güçlü üretim yeteneklerine rağmen kuruma özgü veya güncel dokümanlara doğrudan erişemediklerinde halüsinasyon, kaynak eksikliği ve doğrulanabilirlik sorunlarıyla karşılaşabilir [Brown, 2020; Ji, 2023].
+
+Bu bağlamda RAG yaklaşımı, bilgi erişim sistemleri ile üretici dil modellerini birleştirerek önemli bir çözüm potansiyeli sunmaktadır. RAG mimarisinde dokümanlar önceden işlenir, parçalara ayrılır, embedding vektörlerine dönüştürülür ve vektör veritabanında saklanır. Kullanıcı sorusu geldiğinde sistem ilgili doküman parçalarını geri getirir ve büyük dil modeli bu kaynak bağlamı kullanarak cevap üretir [Lewis, 2020; Gao, 2023]. Bu yapı, modelin yalnızca parametrelerinde saklı bilgiye dayanmasını engelleyerek cevapların dış bilgi kaynaklarıyla desteklenmesini sağlar. Böylece doküman tabanlı soru-cevap sistemlerinde doğruluk, izlenebilirlik ve kullanıcı güveni artırılabilir.
+
+\subsection{Sonuçlar}
+
+Çalışmanın ulaştığı temel sonuç, RAG yaklaşımının doküman tabanlı soru-cevap problemini yalnızca bir doğal dil üretimi görevi olarak değil, uçtan uca bir bilgi erişim ve sistem tasarımı problemi olarak ele alması gerektiğidir. Başarılı bir RAG sistemi, güçlü bir LLM seçimiyle sınırlı değildir. PDF ayrıştırma kalitesi, chunking stratejisi, metadata kullanımı, embedding modeli, vektör veritabanı, retrieval yöntemi, prompt engineering ve cevap doğrulama mekanizmaları birlikte çalışmalıdır. Bu bileşenlerden herhangi birindeki zayıflık, sistemin nihai cevap kalitesini doğrudan etkileyebilir [Gao, 2023].
+
+Birinci sonuç, doküman işleme aşamasının kritik olduğudur. PDF dokümanlarından metnin hatalı çıkarılması, sayfa bilgilerinin kaybolması veya başlık-paragraf ilişkilerinin bozulması, retrieval aşamasında yanlış bağlamların seçilmesine yol açabilir. Bu nedenle doküman işleme yalnızca teknik bir ön hazırlık adımı değil, RAG başarımının temel belirleyicilerinden biridir. İkinci sonuç, chunking stratejisinin precision ve recall dengesi üzerinde belirgin etkisi olduğudur. Küçük chunk'lar daha odaklı sonuçlar getirebilir; ancak bağlam eksikliği yaratabilir. Büyük chunk'lar daha fazla bilgi taşıyabilir; ancak ilgisiz metinlerin prompt'a girmesine neden olabilir.
+
+Üçüncü sonuç, embedding modeli ve vektör veritabanı seçiminin uygulama bağlamına göre yapılması gerektiğidir. OpenAI Embeddings hızlı prototipleme ve yüksek kalite için avantajlıyken; BGE ve E5 gibi açık modeller gizlilik, yerel dağıtım ve akademik deneyler açısından güçlü seçeneklerdir [Wang, 2022; Xiao, 2023]. Benzer biçimde ChromaDB küçük ölçekli prototipler için uygunken, Qdrant ve Weaviate daha gelişmiş üretim senaryoları için değerlendirilebilir. Dördüncü sonuç, büyük dil modelinin kaynak bağlamına sadık kalmasını sağlamak için açık ve kısıtlayıcı prompt tasarımının gerekli olduğudur. Modelin bağlam dışı bilgi üretmesini engelleyen sistem mesajları ve kaynak gösterme zorunluluğu, halüsinasyon riskini azaltmaya yardımcı olabilir [Ji, 2023].
+
+\subsection{Çalışmanın Katkıları}
+
+Bu çalışmanın birinci katkısı, doküman tabanlı RAG sistemleri için Türkçe akademik bağlama uygun bütüncül bir mimari çerçeve sunmasıdır. Literatürde RAG yaklaşımı çoğunlukla İngilizce veri setleri, açık alan soru-cevap görevleri veya web tabanlı bilgi kaynakları üzerinden ele alınmaktadır [Lewis, 2020; Karpukhin, 2020; Gao, 2023]. Bu tez ise PDF tabanlı, Türkçe veya çok dilli akademik/kurumsal dokümanlar üzerinde çalışabilecek bir sistemin tasarım ilkelerini açıklamaktadır. Böylece çalışma, Türkçe NLP ve üretici yapay zeka uygulamaları açısından uygulanabilir bir referans yapı ortaya koymaktadır.
+
+İkinci katkı, RAG sistemini modüler bir yazılım mimarisi olarak ele almasıdır. Doküman yükleme, metin ayrıştırma, chunking, metadata, embedding, retrieval, prompt engineering, cevap üretimi ve kullanıcı arayüzü ayrı modüller olarak tanımlanmıştır. Bu yaklaşım, sistemin farklı teknoloji seçenekleriyle yeniden yapılandırılmasına olanak tanır. Örneğin aynı mimari içinde OpenAI Embeddings, BGE veya E5; ChromaDB, Qdrant veya Pinecone; GPT-4o veya Llama 3 gibi farklı bileşenler karşılaştırmalı olarak kullanılabilir.
+
+Üçüncü katkı, deneysel değerlendirme için çok boyutlu bir metrik seti önermesidir. Çalışmada precision, recall, accuracy, response time, Hit Rate@K, MRR, BLEU ve ROUGE gibi metrikler açıklanmış; ayrıca bu metriklerin sınırlılıkları tartışılmıştır. Bu yaklaşım, RAG sistemlerinin yalnızca cevap akıcılığıyla değil, retrieval başarımı, kaynak uyumu ve kullanıcı deneyimi açısından da değerlendirilmesi gerektiğini vurgular. Dördüncü katkı ise tez kapsamında sunulan prompt örnekleri ve kaynak gösterme stratejileridir. Bu stratejiler, akademik güvenilirlik ve denetlenebilirlik açısından pratik değer taşımaktadır.
+
+\subsection{Sınırlılıklar}
+
+Bu çalışmanın bazı sınırlılıkları bulunmaktadır. İlk sınırlılık, sistemin başarısının büyük ölçüde doküman işleme kalitesine bağlı olmasıdır. PDF formatı, özellikle çok sütunlu akademik makaleler, tablolar, şekiller, dipnotlar ve taranmış belgeler söz konusu olduğunda metin çıkarma açısından sorunlu olabilir. Metin katmanı bulunmayan PDF dosyaları için OCR kullanılması gerekir; ancak OCR hataları retrieval ve cevap üretimi üzerinde olumsuz etki yaratabilir. Bu tezde OCR tabanlı belge işleme temel kapsam dışında bırakılmıştır.
+
+İkinci sınırlılık, değerlendirme veri setinin uzman emeğine ihtiyaç duymasıdır. Retrieval başarımını doğru ölçmek için her soru için altın kaynak chunk'ların belirlenmesi gerekir. Bu işlem zaman alıcıdır ve değerlendiriciler arasında tutarlılık sorunu doğurabilir. Üçüncü sınırlılık, otomatik metriklerin açık uçlu Türkçe cevapları değerlendirmede yetersiz kalabilmesidir. BLEU ve ROUGE gibi metrikler metinsel örtüşmeyi ölçer; ancak anlamca doğru fakat farklı ifade edilmiş cevapları düşük puanlayabilir [Papineni, 2002; Lin, 2004]. Bu nedenle insan değerlendirmesi gereklidir.
+
+Dördüncü sınırlılık, RAG yaklaşımının halüsinasyon riskini tamamen ortadan kaldırmamasıdır. Sistem doğru kaynakları getirse bile LLM zaman zaman bağlam dışı çıkarım yapabilir veya kaynakta bulunmayan bilgileri ekleyebilir [Ji, 2023]. Beşinci sınırlılık, maliyet ve gecikme problemidir. RAG sistemlerinde embedding, vektör araması, prompt oluşturma ve LLM çağrısı gibi ek adımlar bulunduğundan, basit arama sistemlerine göre response time daha yüksek olabilir. Altıncı sınırlılık ise gizlilik ve veri güvenliğiyle ilgilidir. API tabanlı modeller kullanıldığında doküman içeriğinin dış servislere gönderilmesi kurumsal veri politikaları açısından dikkatle değerlendirilmelidir.
+
+\subsection{Gelecek Çalışmalar}
+
+Gelecek çalışmaların ilk yönü Agentic RAG yaklaşımlarıdır. Geleneksel RAG sistemleri genellikle tek aşamalı retrieval ve tek aşamalı cevap üretimine dayanır. Agentic RAG ise sistemin kullanıcı sorusunu alt görevlere ayırmasını, gerekirse birden fazla retrieval adımı yürütmesini, ara sonuçları değerlendirmesini ve gerektiğinde ek sorgular üretmesini sağlar [Yao, 2023; Gao, 2023]. Bu yaklaşım, karmaşık araştırma soruları, çoklu doküman sentezi ve planlama gerektiren görevlerde daha etkili olabilir. Örneğin sistem, önce ilgili dokümanları bulabilir, sonra bu dokümanlar içinde belirli bölümleri arayabilir ve son aşamada karşılaştırmalı bir cevap üretebilir.
+
+İkinci yön Graph RAG yaklaşımlarıdır. Doküman koleksiyonları yalnızca bağımsız metin parçalarından oluşmaz; kavramlar, yazarlar, kurumlar, yöntemler, tarihsel olaylar ve teknik terimler arasında ilişkiler bulunur. Graph RAG, metin parçalarını bilgi grafikleriyle ilişkilendirerek retrieval sürecini zenginleştirmeyi amaçlar [Edge, 2024]. Bu yaklaşım, özellikle akademik literatür analizi, mevzuat bağlantıları ve kurumsal bilgi yönetimi gibi alanlarda yararlı olabilir. Bilgi grafikleri aracılığıyla sistem, yalnızca benzer metinleri değil, kavramsal olarak ilişkili bilgileri de geri getirebilir.
+
+Üçüncü yön Multimodal RAG sistemleridir. Dokümanlar çoğu zaman yalnızca düz metinden oluşmaz; tablo, şekil, grafik, diyagram, formül ve taranmış sayfa görüntüleri de önemli bilgi taşır. Multimodal RAG, metin dışı içerikleri de retrieval ve cevap üretimi sürecine dahil etmeyi hedefler [Google DeepMind, 2024]. Akademik tezler ve teknik raporlar açısından bu yaklaşım önemlidir; çünkü birçok bulgu tablo veya şekil içinde sunulur. Gelecek çalışmalarda tablo ayrıştırma, şekil açıklama, görsel-soru cevaplama ve formül anlama bileşenleri sisteme eklenebilir.
+
+Dördüncü yön Türkçe değerlendirme veri setlerinin oluşturulmasıdır. RAG sistemlerinin Türkçe performansını güvenilir biçimde ölçmek için açık, etiketli ve farklı doküman türlerini kapsayan veri setlerine ihtiyaç vardır. Beşinci yön, kaynak sadakati ve halüsinasyon tespiti için otomatik doğrulama mekanizmalarının geliştirilmesidir. Altıncı yön ise kullanıcı çalışmalarıdır. Gerçek araştırmacıların veya öğrencilerin sistemle etkileşimi incelenerek kullanılabilirlik, güven, zaman tasarrufu ve cevap memnuniyeti gibi ölçütler değerlendirilebilir.
+
+Sonuç olarak bu tez, doküman tabanlı soru-cevap sistemlerinde RAG yaklaşımının tasarımı ve gerçekleştirilmesine yönelik kapsamlı bir akademik çerçeve sunmaktadır. Çalışma, RAG'in yalnızca popüler bir üretici yapay zeka tekniği değil, doküman işleme, bilgi erişimi, doğal dil işleme, sistem tasarımı ve kullanıcı deneyimini bir araya getiren çok disiplinli bir yaklaşım olduğunu göstermektedir. Doğru tasarlandığında RAG sistemleri, araştırmacıların büyük doküman koleksiyonları içinde bilgiye daha hızlı, kaynaklı ve bağlamsal biçimde erişmesine önemli katkı sağlayabilir.
+
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering Şekil 6.1 için yol haritası yer tutucusu: Klasik RAG $\rightarrow$ Agentic RAG $\rightarrow$ Graph RAG $\rightarrow$ Multimodal RAG}}
+\caption{Bu şekil, tez sonrası geliştirilebilecek araştırma yönlerini yol haritası biçiminde sunmaktadır. Klasik RAG mimarisinden Agentic RAG, Graph RAG ve Multimodal RAG yaklaşımlarına geçiş gösterilir. Ayrıca Türkçe değerlendirme veri setleri, kaynak sadakati denetimi ve kullanıcı çalışmaları gibi başlıklar uzun vadeli geliştirme alanları olarak konumlandırılır. Bu plan sürdürülebilir genel akademik ilerlemeyi destekler.}
+\label{fig:future_work_roadmap}
+\end{figure}
+
+\textbf{Bölüm 6 için önerilen şekil ve tablolar:}
+\begin{itemize}
+    \item \textbf{Tablo 6.1:} Çalışmanın temel katkıları, ilgili tez bölümleri ve beklenen etkilerini gösteren özet tablo.
+    \item \textbf{Şekil 6.1:} Klasik RAG'den Agentic RAG, Graph RAG ve Multimodal RAG'e uzanan gelecek araştırma yol haritası.
+    \item \textbf{Tablo 6.2:} Çalışmanın sınırlılıkları ve bu sınırlılıklara yönelik gelecek çalışma önerileri.
+\end{itemize}
+
