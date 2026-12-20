@@ -162,31 +162,177 @@ Tek bir sorgu, ilgili metnin bulunmasından daha geniş bir işlem gerektirebili
 
 Bu problem, doküman araması ile yapılandırılmış veri erişiminin birbirinin alternatifi olmak zorunda olmadığını gösterir. Bilgi kaynağının seçimi, sorgunun alt görevlere ayrılması, güvenilir hesaplamanın yürütülmesi ve farklı kanıtların ilişkilendirilmesi, sonraki bölümlerde RAG ve ajan tabanlı mimariler bağlamında incelenecektir.
 
-% Following legacy subsections are retained pending the next author review.
-
 \subsection{Retrieval-Augmented Generation (RAG) -- Getirmeyle Zenginleştirilmiş Üretim}
 
-Retrieval-Augmented Generation, üretici dil modelinin cevap üretmeden önce dış bilgi kaynaklarından ilgili içerikleri geri getirmesine dayanan bir yaklaşımdır [Lewis, 2020]. Bu yaklaşımda bilgi, model parametrelerine gömülü olmak zorunda değildir; bunun yerine doküman koleksiyonu ayrı bir bilgi tabanı olarak tutulur. Kullanıcı sorusu geldiğinde sistem önce ilgili doküman parçalarını bulur, ardından bu parçaları LLM'in bağlam penceresine yerleştirerek cevap üretir.
+\subsubsection{RAG Kavramı ve Ortaya Çıkış Nedenleri}
 
-RAG, özellikle güncel, alan-özel veya kuruma özgü bilgilerin kullanılması gereken senaryolarda önemlidir. Modelin yeniden eğitilmesine gerek kalmadan bilgi tabanı güncellenebilir. Ayrıca cevapların hangi kaynak parçalara dayandığı gösterilebilir. Bu durum, akademik yazım, hukuki belge analizi, teknik destek ve kurumsal bilgi yönetimi gibi alanlarda güvenilirliği artırır [Borgeaud, 2022; Shuster, 2021]. Ancak RAG sistemleri, doğru tasarlanmadığında yanlış doküman parçalarını getirme, bağlam penceresini gereksiz bilgilerle doldurma veya modelin getirilen kaynaklara rağmen halüsinasyon üretmesi gibi sorunlarla karşılaşabilir [Ji, 2023].
+Büyük dil modellerinin eğitim sırasında öğrenilen parametrik bilgisi, kurum içi dokümanları, sonradan değişen kayıtları veya belirli bir kullanıcının erişimine açık bilgileri kendiliğinden kapsamaz. Modelin yanıt üretme yeteneği ile güncel ve doğrulanabilir bilgiye erişme yeteneği birbirinden ayrılmalıdır. Parametrelerin güncellenmesi için yeniden eğitim veya ince ayar yapılması, sürekli değişen bilgi koleksiyonlarını yönetmenin her zaman uygun bir yolu değildir.
 
-\subsubsection{RAG Mimarisi}
+Lewis ve arkadaşları [2020], parametrik bellek ile dışarıdan erişilebilen parametrik olmayan belleği bir araya getiren RAG yaklaşımını ortaya koymuştur. Bu çalışmada yoğun vektör indeksinden seçilen pasajlar, üretici modele bilgi sağlamaktadır. Kurumsal uygulamalarda benzer bir ilke, dış bilgi tabanındaki dokümanların sorgu sırasında bulunması ve cevap üretiminde kullanılması biçiminde uygulanabilir. Bilgi tabanı güncellendiğinde modelin yeniden eğitilmesi zorunlu değildir; ancak değişen içeriğin uygun biçimde işlenmesi ve indeksin güncellenmesi gerekir.
 
-Tipik bir RAG mimarisi iki ana aşamadan oluşur: indeksleme ve sorgulama. İndeksleme aşamasında dokümanlar sisteme yüklenir, metin çıkarılır, parçalanır, üst veriyle ilişkilendirilir, embedding vektörlerine dönüştürülür ve vektör veritabanına kaydedilir. Sorgulama aşamasında ise kullanıcı sorusu embedding vektörüne dönüştürülür, vektör veritabanında benzerlik araması yapılır, en ilgili parçalar seçilir ve LLM'e bağlam olarak aktarılır [Lewis, 2020; Gao, 2023].
+Bu yaklaşım, bilgiye dayalı yanıtların iyileştirilmesine ve kaynakların kullanıcıya sunulmasına olanak tanır. Bununla birlikte kaynak kullanımı, yanıtın doğruluğunu veya kaynakla tutarlılığını otomatik olarak garanti etmez. Kaynak seçimi, doküman niteliği ve modelin bağlamı kullanma biçimi birlikte değerlendirilmelidir.
 
-Bu mimaride chunking stratejisi, embedding modeli, vektör veritabanı ve istem şablonu birlikte çalışır. Çok küçük parçalar bağlam bütünlüğünü kaybedebilir; çok büyük parçalar ise gereksiz bilgi taşıyarak modelin dikkatini dağıtabilir. Benzer şekilde yalnızca en yakın vektörleri seçmek her zaman yeterli olmayabilir; yeniden sıralama, metadata filtreleme ve hibrit arama gibi teknikler retrieval kalitesini artırabilir [Karpukhin, 2020; Izacard, 2021].
+\subsubsection{RAG Mimarisi: İndeksleme ve Sorgulama}
 
-\subsubsection{Avantajları}
+Yaygın bir doküman tabanlı RAG uygulaması, bilgi tabanının hazırlanması ve kullanıcının sorgusunun işlenmesi olmak üzere iki ayrı iş akışından oluşur. Bu ayrım, her yeni soru için doküman koleksiyonunun tamamının tekrar işlenmesini gerektirmeyen bir sistem kurulmasını sağlar. Şekil~\ref{fig:lit-rag-index} ve Şekil~\ref{fig:lit-rag-query} bu aşamaların kavramsal gösterimidir; belirli bir ürünün veya bu tezin gerçekleştirim mimarisinin birebir çizimi değildir.
 
-RAG yaklaşımının en önemli avantajı, büyük dil modellerini dış bilgi kaynaklarıyla bağlamlandırmasıdır. Bu sayede model, eğitim verisinde bulunmayan veya sonradan sisteme eklenen dokümanlardan yararlanabilir. Ayrıca bilgi tabanı güncellendiğinde modelin yeniden eğitilmesine gerek kalmaz. Bu özellik, dinamik doküman koleksiyonlarına sahip kurumlar için önemli bir avantajdır [Lewis, 2020].
+İndeksleme aşamasında kaynak dokümanlar ayrıştırılır; çıkarılan içerik uygun birimlere bölünür ve temsil vektörleri oluşturulur. Doküman kimliği, sayfa veya bölüm konumu, sürüm bilgisi ve erişim kapsamı gibi üst veriler kaynakla ilişkilendirilebilir. Bu bilgilerin korunması, daha sonra elde edilen pasajların asıl belgeyle eşleştirilmesine yardımcı olur. PDF, Word ve Excel dosyaları örnek kaynak türleri olmakla birlikte bunların içerik çıkarma gereksinimleri aynı değildir; özellikle elektronik tabloların satır, sütun ve hücre ilişkileri ayrıca korunmalıdır.
 
-İkinci avantaj kaynak izlenebilirliğidir. RAG sistemi, cevabın dayandığı doküman parçalarını kullanıcıya sunarak akademik doğrulama ve kurumsal denetim süreçlerini destekleyebilir. Üçüncü avantaj alan özelleştirmesidir. Modelin genel bilgi kapasitesi, belirli bir alanın dokümanlarıyla desteklenerek daha bağlamsal cevaplar üretilebilir. Dördüncü avantaj ise geliştirme esnekliğidir; embedding modeli, vektör veritabanı, LLM ve istem şablonları bağımsız biçimde iyileştirilebilir.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=2.7cm,minimum height=0.9cm,fill=gray!7}]
+\node[stage,fill=blue!8] (a) at (0,0) {Kaynaklar\\PDF, Word, Excel};
+\node[stage] (b) at (3.4,0) {İçerik\\çıkarma};
+\node[stage] (c) at (6.8,0) {Parçalama ve\\üst veri};
+\node[stage] (d) at (6.8,-1.55) {Embedding};
+\node[stage,fill=green!8] (e) at (3.4,-1.55) {Vektör indeksi\\ve üst veri};
+\draw[->,thick] (a) -- (b);
+\draw[->,thick] (b) -- (c);
+\draw[->,thick] (c) -- (d);
+\draw[->,thick] (d) -- (e);
+\end{tikzpicture}
+\caption{Doküman tabanlı RAG için örnek indeksleme akışı (yazarın çizimi).}
+\label{fig:lit-rag-index}
+\end{figure}
 
-\subsubsection{Dezavantajları}
+Sorgulama aşamasında kullanıcının sorusu işlenir ve ilgili içerikler bilgi tabanından seçilir. Yoğun vektör aramasının yanında anahtar kelime araması, yeniden sıralama ve uygun üst veri filtreleri kullanılabilir (bkz. Bölüm~2.2). Seçilen içerikler, soru ve görev talimatları ile birlikte üretici modelin bağlamına aktarılır. Son aşamada model yanıt üretir; uygulama, yanıtın dayandığı kaynakları ve gerekli durumlarda belirsizlik bilgisini kullanıcıya iletebilir.
 
-RAG yaklaşımı güçlü olmakla birlikte bazı sınırlılıklara sahiptir. İlk sınırlılık, retrieval aşamasındaki hataların cevap üretimine doğrudan yansımasıdır. Sistem yanlış veya eksik doküman parçalarını getirirse, LLM doğru cevap üretmekte zorlanır. İkinci sınırlılık, doküman işleme kalitesine bağımlılıktır. PDF ayrıştırma hataları, tablo kayıpları veya yanlış chunking, embedding kalitesini düşürür [Gao, 2023].
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=3.1cm,minimum height=0.85cm,fill=gray!7}]
+\node[stage] (a) at (0,0) {Kullanıcı sorusu};
+\node[stage] (b) at (4,0) {Sorgu işleme\\ve geri getirme};
+\node[stage,fill=green!8] (idx) at (8,0) {Bilgi tabanı\\ve indeks};
+\node[stage] (c) at (4,-1.55) {Aday pasajlar\\ve yeniden sıralama};
+\node[stage] (d) at (4,-3.1) {Bağlam oluşturma\\ve LLM};
+\node[stage,fill=blue!8] (e) at (4,-4.65) {Yanıt ve\\kaynak bilgisi};
+\draw[->,thick] (a) -- (b);
+\draw[<->,thick] (b) -- (idx);
+\draw[->,thick] (b) -- (c);
+\draw[->,thick] (c) -- (d);
+\draw[->,thick] (d) -- (e);
+\end{tikzpicture}
+\caption{Sorgu sırasında bilgi erişimi ve yanıt üretiminin kavramsal akışı (yazarın çizimi).}
+\label{fig:lit-rag-query}
+\end{figure}
 
-Üçüncü sınırlılık maliyet ve gecikmedir. RAG sistemleri, yalnızca LLM çağrısı yapmak yerine embedding, vektör araması, yeniden sıralama ve istem oluşturma gibi ek adımlar içerir. Bu durum response time değerini artırabilir. Dördüncü sınırlılık ise halüsinasyon riskinin tamamen ortadan kalkmamasıdır. Model, verilen bağlama rağmen kaynakta bulunmayan çıkarımlar yapabilir [Ji, 2023]. Bu nedenle RAG sistemlerinde güvenlik, kaynak gösterme, cevap kısıtlama ve kullanıcıya belirsizlik bildirme mekanizmaları tasarımın parçası olmalıdır.
+\subsubsection{Parçalama ve Bağlam Yönetimi}
+
+Parçalama (chunking), doküman içeriğinin bilgi erişiminde kullanılabilecek birimlere ayrılmasıdır. Çok küçük parçalar, örneğin bir kuralın koşullarını veya bir tablonun başlıklarını ait oldukları verilerden ayırabilir. Çok büyük parçalar ise ilgisiz içeriğin modele taşınmasına, bağlam bütçesinin tüketilmesine ve işlem maliyetinin artmasına neden olabilir. Parçalama stratejisinin seçimi dokümanın biçimi, sorgunun niteliği ve erişim gereksinimleriyle ilişkilidir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Doküman parçalama stratejilerinin kavramsal karşılaştırması}
+\label{tab:lit-rag-chunking}
+\begin{tabular}{L{0.25\textwidth}L{0.32\textwidth}L{0.32\textwidth}}
+\toprule
+\textbf{Yöntem} & \textbf{Temel ilke} & \textbf{Tasarım açısından sınırlılık} \\
+\midrule
+Sabit boyutlu & Belirli token veya karakter sayısına göre bölme & Anlam bütünlüğü kesilebilir. \\
+Kayan pencere & Komşu parçalarda örtüşme bırakma & Tekrarlı içerik ve maliyet oluşabilir. \\
+Özyinelemeli & Paragraf, cümle ve ayırıcıları sırasıyla kullanma & Ayrıştırma kalitesine bağımlıdır. \\
+Anlamsal & Anlam değişimlerine uygun sınırlar belirleme & Ek analiz ve parametre seçimi gerekir. \\
+Yapı duyarlı & Başlık, bölüm, tablo gibi yapıları dikkate alma & Dosya biçimine uygun işleme gerekir. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu stratejiler birbirini dışlamak zorunda değildir. Örneğin doküman başlıklarına göre ayrılmış bölümlerin içinde boyut sınırı ve örtüşme uygulanabilir. Ayrıca seçilen pasajların tekrarlardan arındırılması, ilgililik sırasının değerlendirilmesi ve toplam bağlam uzunluğunun sınırlandırılması önemlidir. Liu ve arkadaşları [2024], uzun bağlamlarda ilgili bilginin konumunun model başarımını etkileyebildiğini göstermiştir. Dolayısıyla modele daha fazla pasaj verilmesi, her koşulda daha doğru bir yanıt elde edileceği anlamına gelmez.
+
+\subsubsection{RAG Yaklaşımının Matematiksel Gösterimi}
+
+Lewis ve arkadaşlarının [2020] RAG-Sequence formülasyonunda, yanıt dizisinin olasılığı geri getirilen farklı dokümanlar üzerinden yaklaşık olarak hesaplanır:
+
+\begin{equation}
+p_{\mathrm{RAG}}(y\mid x)\approx
+\sum_{z\in Z_k(x)}
+p_{\eta}(z\mid x)\,p_{\theta}(y\mid x,z).
+\label{eq:lit-rag-sequence}
+\end{equation}
+
+Burada $x$ kullanıcı girdisini, $y$ üretilen yanıt dizisini ve $z$ geri getirilen bir dokümanı veya pasajı ifade eder. $Z_k(x)$, sorguya göre seçilen en iyi $k$ adayı; $\eta$ bilgi erişim modelinin ve $\theta$ üretici modelin parametrelerini belirtir. $p_{\eta}(z\mid x)$ adayın erişim olasılığını, $p_{\theta}(y\mid x,z)$ ise adayla koşullandırılmış yanıt olasılığını temsil eder.
+
+Denklem~\ref{eq:lit-rag-sequence}, özgün RAG-Sequence yaklaşımının kuramsal bir gösterimidir. Günümüzde kullanılan, seçilmiş pasajları tek bir istem bağlamında birleştiren her RAG uygulamasının bu olasılıksal birleştirmeyi doğrudan gerçekleştirdiği anlamına gelmez. Bu tezde geliştirilen sistemin çalışma biçimi, sonraki gerçekleştirim bölümlerinde ayrıca açıklanacaktır.
+
+\subsubsection{RAG Mimarilerinin Gelişimi}
+
+Gao ve arkadaşlarının [2023] literatür incelemesi, geleneksel, gelişmiş ve modüler RAG yaklaşımlarını ayırt eder. Tek aşamalı geri getirmenin ötesindeki çalışmalar, bilgi arama sürecinin gerekli durumlarda yeniden yürütülmesini ve getirilen içeriğin değerlendirilmesini ele almaktadır. Asai ve arkadaşlarının [2024] Self-RAG yaklaşımı, geri getirme gereksinimi ve üretilen içeriğin eleştirel değerlendirilmesi için özel belirteçler kullanan bir model eğitimini önermektedir. Bu yöntem, herhangi bir harici planlama döngüsünün doğrudan Self-RAG olarak adlandırılmaması gerektiğini de göstermektedir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{RAG yaklaşımlarının kavramsal kapsamları}
+\label{tab:lit-rag-paradigms}
+\begin{tabular}{L{0.24\textwidth}L{0.35\textwidth}L{0.30\textwidth}}
+\toprule
+\textbf{Yaklaşım} & \textbf{Temel özellik} & \textbf{Gereksinim veya sınırlılık} \\
+\midrule
+Naive RAG & Tek akışta geri getirme ve üretim & İlk erişim sonucuna bağımlılık. \\
+Advanced RAG & Sorgu, erişim ve sıralamanın iyileştirilmesi & Ek bileşen ve ayarlama. \\
+Modular RAG & Değiştirilebilir bilgi erişim ve üretim bileşenleri & Bileşenler arası uyumluluk. \\
+Self-RAG & İhtiyaca göre erişim ve modelin kendi çıktısını değerlendirmesi & Özgün yönteme uygun model eğitimi. \\
+Agentic RAG & Dinamik karar, araç kullanımı veya yinelemeli erişim & Durdurma, yetkilendirme ve maliyet yönetimi. \\
+Multimodal RAG & Metin ve görsel gibi birden fazla içerik biçiminden yararlanma & Uygun temsil ve içerik işleme. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:lit-rag-paradigms} yöntemlerin birbirini dışlayan bir sınıflandırması veya deneysel üstünlük sıralaması değildir. Modüler bir sistem aynı zamanda ajan tabanlı ve çok modlu olabilir. Ajan tabanlı yaklaşım, karar ve yürütme biçimini; çok modlu yaklaşım ise işlenen içerik türlerini ifade etmektedir.
+
+\subsubsection{Kurumsal Uygulamalarda Avantajlar ve Sınırlılıklar}
+
+RAG, alan-özel içeriğe erişim, güncellenebilir bilgi tabanı ve kaynak izlenebilirliği açısından önemli olanaklar sağlar. Ancak kurumsal sistemlerde yalnızca benzerlik puanına göre metin seçmek, farklı bilgi gereksinimlerini karşılamak için yeterli olmayabilir. Tablo~\ref{tab:lit-rag-challenges}, bu araştırmanın kapsamına giren problem türlerini ve olası etkilerini özetler. Bunlar doğrulanmış deney bulguları değil, tasarım ve değerlendirme kapsamında ele alınacak sorunlardır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Kurumsal RAG uygulamalarında dikkate alınan problem alanları}
+\label{tab:lit-rag-challenges}
+\begin{tabular}{L{0.30\textwidth}L{0.60\textwidth}}
+\toprule
+\textbf{Problem} & \textbf{Sisteme olası etkisi} \\
+\midrule
+Erişim hatası ve eksik kanıt & Gerekli bilginin bulunamaması veya eksik yanıt. \\
+Doküman ayrıştırma & Tablo ilişkilerinin ve metin yapısının kaybı. \\
+El yazısı ve görsel içerik & Metnin veya teknik çizimlerin yanlış yorumlanması. \\
+Veri gizliliği & Hassas içeriğin yetkisiz modele veya kullanıcıya aktarılması. \\
+Sayısal doğruluk & Toplam, oran ve karşılaştırmalarda hatalı sonuç. \\
+Token tüketimi ve gecikme & Uzun bağlam ve tekrarlı çıkarım nedeniyle kaynak tüketimi. \\
+Kaynak izlenebilirliği & İddiaların ilgili belge ve kayıtlarla eşleştirilememesi. \\
+Yapılandırılmış veri & Metin benzerliğiyle kesin filtreleme ve toplulaştırmanın karşılanamaması. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Örneğin varsayımsal bir kurumda yönetmelikteki bir sınırın açıklanması belge erişimiyle karşılanabilirken, kaç kaydın bu sınırı aştığının belirlenmesi bütün ilgili veri kümesinin sorgulanmasını gerektirir. Yalnızca benzer birkaç pasajın seçilmesi doğru bir sayısal toplamı garanti etmez. Bu tür sorularda veri kaynağının yetkili biçimde sorgulanması ve hesaplamanın güvenilir bir araçla yapılması gerekebilir. Benzer şekilde, belgeye erişim izni ile bu belgenin bir harici modelle paylaşılabilmesi ayrı güvenlik kararlarıdır.
+
+\subsubsection{RAG'den Ajan Tabanlı Mimariye Geçiş}
+
+Bu araştırma başlangıçta dokümanlar üzerinden soru-cevap üreten bir RAG sistemi geliştirme hedefiyle şekillenmiştir. Kurumsal kullanım senaryolarının incelenmesi ve sistemin uygulama sürecinde değerlendirilmesiyle, doküman aramasının ötesinde gereksinimler belirlenmiş ve araştırmanın kapsamı genişletilmiştir. Bilgi kaynağı seçimi, yapılandırılmış veri analizi, araçlarla güvenilir hesaplama ve birden fazla kaynaktan gelen kanıtların birlikte değerlendirilmesi bu genişlemenin temel unsurlarıdır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=3.6cm,minimum height=0.85cm,fill=gray!7}]
+\node[stage] (a) at (0,0) {Doküman tabanlı RAG};
+\node[stage] (b) at (4.5,0) {Çok modlu\\bilgi erişimi};
+\node[stage] (c) at (9,0) {Araç çağırma\\ve MCP};
+\node[stage] (d) at (9,-1.6) {Semantik veri\\analitiği};
+\node[stage] (e) at (4.5,-1.6) {Planlama, yönlendirme\\ve kanıt değerlendirme};
+\node[stage,fill=green!8] (f) at (0,-1.6) {Bütünleşik ajan\\tabanlı mimari};
+\draw[->,thick] (a) -- (b);
+\draw[->,thick] (b) -- (c);
+\draw[->,thick] (c) -- (d);
+\draw[->,thick] (d) -- (e);
+\draw[->,thick] (e) -- (f);
+\end{tikzpicture}
+\caption{Araştırma kapsamının genişlemesine ilişkin kavramsal gösterim (yazarın çizimi; kesin geliştirme takvimi değildir).}
+\label{fig:lit-rag-evolution}
+\end{figure}
+
+Şekil~\ref{fig:lit-rag-evolution}, araştırmanın genişleyen kapsamını kavramsal olarak göstermektedir. Bu genişleme, daha fazla araç veya model kullanmanın tek başına başarı anlamına geldiği varsayımına dayanmaz. Eksik kanıt karşısında yeni arama kararı, kaynakların yetkilendirilmesi, veri gizliliğine uygun model seçimi, çıkarım maliyetinin sınırlandırılması ve yetersiz bilgi durumunda kullanıcıya belirsizlik bildirilmesi birlikte ele alınmalıdır. Sonraki bölümlerde çok modlu doküman işleme, araç çağırma ve MCP, semantik veri analitiği, ajan orkestrasyonu ve kanıt işleme bileşenleri araştırmanın gerçekleştirim kapsamı olarak ayrı ayrı incelenecektir.
+
+% Following subsections are retained pending further author review.
 
 \subsection{Benzer Akademik Çalışmalar}
 
