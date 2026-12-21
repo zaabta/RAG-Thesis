@@ -1,2 +1,303 @@
 \section{Araç Çağırma ve MCP Entegrasyonu}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:tools-mcp}
+
+Bir önceki bölümde dokümanlardan bilgi elde edilmesi, farklı içerik türlerinin işlenmesi ve bu bilgilerin RAG aracılığıyla kullanıcı sorularına bağlanması ele alınmıştır. Araştırmanın kurumsal uygulama aşamasında ise yalnızca dokümanların içeriğine dayanarak cevap üretmenin yeterli olmadığı görülmüştür. Güncel operasyonel bilgiler, kullanıcıya özgü kayıtlar ve uygulamaların sunduğu işlevler de sorguların kapsamına girmiştir. Bu gereksinim doğrultusunda RAG hattı, araç çağırma (\textit{tool calling}) ve Model Context Protocol (MCP) entegrasyonu ile genişletilmiştir.
+
+Bu bölümde sunulan uygulama ayrıntıları, geliştirilen sistemin kaynak kodunun statik incelemesine ve araştırmacının kurumsal deneme gözlemlerine dayanmaktadır. Kurumun kimliği, servis adresleri, kullanıcı bilgileri ve kimlik doğrulama sırları paylaşılmamaktadır. Şekiller gerçek arayüz ekranlarının kopyası değil, uygulanan yapının anonimleştirilmiş şematik gösterimleridir. Denemelerdeki olumlu işlevsel gözlemler nicel başarı oranı olarak yorumlanmamalıdır.
+
+\subsection{Harici Araç Çağırma Gereksinimi}
+
+RAG, indekslenen içeriği bulup dil modeline sunarak bilgiye dayalı yanıt oluşturur. Ancak bir dosyanın indekslenmesi, o dosyanın temsil ettiği operasyonel durumun daha sonra değişmeyeceği anlamına gelmez. Örneğin bir aylık raporun arşivden okunması ile aynı aya ait güncel kayıtların yetkili bir kurumsal servisten alınması farklı işlemlerdir. Benzer şekilde, bulunan sayısal değerler üzerinde kesin aritmetik işlemler yapılması dil modelinin metin üretiminden ayrı bir yürütme mekanizması gerektirebilir.
+
+Araç çağırma yaklaşımında model, tanımlı bir işlevi ve bu işlevin gerektirdiği parametreleri seçmeyi önerir. Uygulama, önerilen çağrıyı doğrular ve yetki koşulları sağlanıyorsa ilgili işlevi çalıştırır. Dönen sonuç, yanıtın oluşturulmasında bir kanıt olarak kullanılır. Bu süreçte modelin önerdiği işlem ile işlemin gerçekten yürütülmesi arasında önemli bir ayrım bulunmaktadır. Modelin bir aracı seçmiş olması, araca sınırsız erişim yetkisi kazandığı anlamına gelmez.
+
+Araştırma sisteminde araç desteği üç gereksinimi karşılamak üzere tasarlanmıştır: mevcut RAG ve hesaplama işlevlerinin ajan tarafından kullanılabilmesi, kurumsal HTTP servislerinin yeniden kod yazmadan sisteme tanımlanabilmesi ve MCP protokolünü destekleyen dış sistemlerle standart bir iletişim kurulabilmesi. Böylece bilgi kaynağı seçimi, yalnızca metin parçalarının aranması değil, uygun ve yetkili bir işlemin yürütülmesi biçiminde de ele alınmıştır.
+
+\subsection{MCP Protokolü ve İletişim Mimarisi}
+
+Model Context Protocol, istemcilerin sunucular tarafından sunulan araçları keşfetmesine ve bunları tanımlı bir arayüz üzerinden çağırmasına imkân veren bir protokoldür. Araç tanımında ad, açıklama ve giriş parametrelerinin şeması bulunabilir. MCP şartnamesinde araçların listelenmesi için \texttt{tools/list}, çağrılması için \texttt{tools/call} işlemleri tanımlanmıştır (Model Context Protocol, 2025, Tools).
+
+Genel araç çağırma yaklaşımı ile MCP birbirinin yerine geçen kavramlar değildir. Araç çağırma, modelin belirli bir işlevi kullanabilmesi için uygulanan yürütme yaklaşımıdır. MCP ise bu işlevlerin ayrı sistemler arasında keşfedilmesini ve çağrılmasını standartlaştıran iletişim yöntemlerinden biridir. Bu nedenle bir uygulamanın hem kendi bünyesindeki araçları hem de HTTP veya MCP aracılığıyla erişilen araçları desteklemesi mümkündür.
+
+MCP mesajları JSON-RPC biçiminde iletilir. Şartnamede standart giriş ve çıkış üzerinden çalışan \textit{stdio} ile HTTP üzerinden çalışan \textit{Streamable HTTP} taşıma yöntemleri açıklanmaktadır (Model Context Protocol, 2025, Transports). Araştırma sisteminde dış MCP sunucularına bağlantı için Streamable HTTP yaklaşımı uygulanmıştır. Kurumsal servislerin ayrı süreçlerde çalışması ve ağ üzerinden erişilebilir olması, bu taşıma yönteminin tercih edilmesinde etkili olmuştur.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum width=3.4cm,minimum height=0.85cm,fill=gray!7},wide/.style={box,minimum width=10cm}]
+\node[wide,fill=blue!8] (a) at (0,0) {Kullanıcı sorusu};
+\node[wide] (b) at (0,-1.15) {Ajan planlayıcısı: araç ve parametre seçimi};
+\node[wide,fill=blue!8] (c) at (0,-2.3) {Birleşik araç kataloğu};
+\node[wide,fill=yellow!14] (d) at (0,-3.45) {Yetki, şema ve bağlantı denetimi};
+\node[box] (e) at (-4,-4.9) {Yerleşik araçlar\\RAG ve hesaplama};
+\node[box] (f) at (0,-4.9) {Özel araçlar\\HTTP servisleri};
+\node[box] (g) at (4,-4.9) {Harici araçlar\\MCP sunucuları};
+\node[wide,fill=green!10] (h) at (0,-6.35) {Araç sonucu ve kanıtın işlenmesi};
+\node[wide] (i) at (0,-7.5) {Kanıta dayalı yanıt oluşturma};
+\draw[->,thick] (a)--(b);
+\draw[->,thick] (b)--(c);
+\draw[->,thick] (c)--(d);
+\draw[->] (d.south)--(e.north);
+\draw[->] (d.south)--(f.north);
+\draw[->] (d.south)--(g.north);
+\draw[->] (e.south)--(h.north);
+\draw[->] (f.south)--(h.north);
+\draw[->] (g.south)--(h.north);
+\draw[->,thick] (h)--(i);
+\end{tikzpicture}
+\caption{Birleşik araç çağırma ve MCP entegrasyon mimarisi (yazarın çizimi).}
+\label{fig:ch5-tool-architecture}
+\end{figure}
+
+\subsection{Birleşik Araç Kataloğu ve Yürütme Katmanı}
+
+Farklı araçları her dil modeli için ayrı ayrı tanımlamak, model sağlayıcısına bağımlılığı artıran ve bakım maliyeti oluşturan bir yaklaşımdır. Bu nedenle geliştirilen sistemde, araçların kaynaklarına göre farklı yürütme mekanizmaları bulunmasına rağmen, planlayıcıya sunulan araç tanımlarının ortak bir katalog üzerinden yönetilmesi benimsenmiştir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Araştırma sistemindeki araç kaynaklarının karşılaştırılması}
+\label{tab:ch5-tool-types}
+\begin{tabular}{L{0.19\textwidth}L{0.34\textwidth}L{0.36\textwidth}}
+\toprule
+\textbf{Araç türü} & \textbf{Tanımlanma biçimi} & \textbf{Kullanım alanı}\\
+\midrule
+Yerleşik araç & Uygulamanın kendi işlevleri & Doküman araması, yapılandırılmış kayıt erişimi ve yerel hesaplama.\\
+Özel HTTP aracı & Yönetim arayüzünden tanımlanan servis ve parametreler & Onaylı kurumsal API uç noktalarından veri alma.\\
+MCP aracı & Bağlantı kurulan MCP sunucusundan keşif & Harici sistemlerin sunduğu onaylı araçların çağrılması.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Katalogdaki araç tanımları, planlayıcının hangi işlemleri önerebileceğini belirler. Her araç için ad, açıklama ve beklenen giriş yapısı seçim sürecine yardımcı olur. Çağrı önerisi geldikten sonra yürütme katmanı ilgili aracı tanımlarından çözümler, parametrelerin şemaya uygunluğunu denetler ve gerekli kullanıcı bağlamını dikkate alır. Yerleşik işlevler uygulama içerisinde çalıştırılırken HTTP ve MCP araçları ilgili bağlantı bileşenlerine yönlendirilir.
+
+Bu tasarımın önemli katkısı, araç ekleme ile model entegrasyonunu birbirinden ayırmasıdır. Aynı araç kataloğu, farklı model sağlayıcılarıyla çalışan ajan akışları için kullanılabilir; sağlayıcıya özgü çağrı biçimlerinin uygulama içindeki ortak temsil ile uyumlu hâle getirilmesi gerekir. Bu ayrımın model seçimine ve planlama maliyetine etkisi sonraki bölümlerde ele alınacaktır.
+
+Bir aracın başarılı bir teknik yanıt döndürmesi, kullanıcı sorusunun bütünüyle karşılandığı anlamına gelmez. Örneğin bir servis yalnızca tek döneme ait kayıt döndürmüşse, iki dönemin karşılaştırılması için ikinci bir kanıt gerekebilir. Bu nedenle araç sonucu, nihai cevapla eş anlamlı değil; doğrulanması ve gerektiğinde diğer sonuçlarla birleştirilmesi gereken bir bilgi kaynağı olarak değerlendirilmiştir.
+
+\subsection{Kullanıcı Arayüzünden Dinamik Araç Tanımlama}
+
+İlk entegrasyon yaklaşımında her dış servise yönelik ayrı programlama işlemlerinin gerekebileceği göz önünde bulundurulmuştur. Kurumsal ihtiyaçların gelişmesiyle birlikte, mevcut bir API uç noktasını yapay zekâ sistemine eklemek için her defasında kaynak kodun değiştirilmesi sürdürülebilir bir yöntem olmayacaktır. Çeşitli yapay zekâ platformlarında kullanılan yapılandırılabilir araç yönetimi yaklaşımından esinlenilerek araştırma sisteminde dinamik bir yönetim arayüzü geliştirilmiştir.
+
+Özel araçlar ekranı, yetkili yöneticinin araç adını, açıklamasını, hedef bağlantısını ve giriş parametrelerini belirlemesine imkân verir. Hedef, doğrudan onay politikasına tabi bir HTTPS adresi veya önceden tanımlanmış bir bağlantı profili ile sabit bir yol üzerinden yapılandırılabilir. Giriş parametreleri görsel alanlar aracılığıyla veya JSON Schema biçiminde tanımlanabilir. İsteğe bağlı çıktı şeması, zaman aşımı ve azami yanıt boyutu da yapılandırılabilmektedir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Dinamik HTTP aracı tanımlama ekranında incelenen alanlar}
+\label{tab:ch5-ui-fields}
+\begin{tabular}{L{0.31\textwidth}L{0.60\textwidth}}
+\toprule
+\textbf{Alan} & \textbf{İşlev}\\
+\midrule
+Araç kimliği ve açıklama & Katalogdaki tanım ve modelin araç seçimine yardımcı olacak açıklama.\\
+Hedef ve HTTP yöntemi & Tam HTTPS adresi veya bağlantı profili ve sabit yol; mevcut özel HTTP araçlarında GET yöntemi.\\
+Giriş parametreleri & Alan adı, veri tipi ve zorunluluk bilgisi veya doğrudan JSON Schema.\\
+Kimlik doğrulama kapsamı & Kimlik doğrulamasız, paylaşımlı ya da kullanıcıya özgü bağlantı.\\
+Çıktı ve yürütme sınırları & İsteğe bağlı çıktı şeması, zaman aşımı ve izin verilen yanıt boyutu.\\
+Test ve geçmiş & Örnek parametrelerle deneme, sonuç inceleme ve kayıtlı yürütme geçmişi.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},field/.style={draw,rounded corners=2pt,align=left,fill=white,text width=9.6cm,minimum height=.72cm,inner sep=5pt}]
+\draw[rounded corners=5pt,fill=gray!5] (-5.7,-7.0) rectangle (5.7,.65);
+\fill[blue!12,rounded corners=3pt] (-5.5,-.42) rectangle (5.5,.45);
+\node[anchor=west,font=\bfseries] at (-5.2,0) {Özel araç oluşturma};
+\node[field] at (0,-1.0) {Araç adı: Aylık istatistikleri getir};
+\node[field] at (0,-1.95) {Açıklama: Seçilen aya ilişkin kayıtları getirir};
+\node[field] at (0,-2.9) {Hedef: Onaylı bağlantı profili / sabit servis yolu};
+\node[field] at (0,-3.85) {Yöntem: GET \qquad Kimlik doğrulama: Kullanıcıya özgü};
+\node[field] at (0,-4.8) {Parametreler: ay (tamsayı), yıl (tamsayı)};
+\node[field] at (0,-5.75) {Şema, zaman aşımı ve yanıt boyutu sınırları};
+\node[draw,rounded corners=2pt,fill=blue!13,minimum height=.65cm] at (-2.8,-6.53) {Örnek çağrıyı test et};
+\node[draw,rounded corners=2pt,fill=green!12,minimum height=.65cm] at (2.8,-6.53) {Tanımı kaydet};
+\end{tikzpicture}
+\caption{Dinamik araç yönetimi ekranının temsili ve anonimleştirilmiş görünümü (yazarın çizimi; gerçek ekran görüntüsü değildir).}
+\label{fig:ch5-custom-ui}
+\end{figure}
+
+Örneğin Şekil~\ref{fig:ch5-custom-ui}'de temsili olarak gösterilen aylık istatistik aracının tanımlanabilmesi için ilgili API hizmetinin zaten var olması, erişime izin verilmesi ve giriş sözleşmesinin bilinmesi gerekir. Bu koşullar altında uygulamanın kaynak koduna yeni bir araç işlevi eklenmesi gerekmeden yönetim arayüzünden bir araç tanımlanabilir. Yeni bir API işlevinin bulunmadığı durumlarda ise yalnızca arayüzden araç oluşturmak, o işlevi harici sistemde kendiliğinden meydana getirmez.
+
+Mevcut uygulamada özel HTTP araçlarının GET ile sınırlandırılması, veri okuma odaklı araştırma senaryoları için benimsenmiş bir kısıtlamadır. Bu tercih MCP'nin veya genel araç çağırma yöntemlerinin yalnızca GET işlemlerini desteklediği anlamına gelmemektedir. Yazma işlemleri ve yan etkili eylemler için ayrı yetkilendirme, doğrulama ve onay süreçleri gereklidir.
+
+\subsection{Bağlantı Profilleri, Kimlik Doğrulama ve Token Yenileme}
+
+Kurumsal entegrasyonlarda karşılaşılan önemli sorunlardan biri, bazı uç noktaların yalnızca geçerli kimlik doğrulama bilgileriyle kullanılabilmesidir. Ayrıca aynı servise erişen kullanıcıların yetkileri ve hesapları farklı olabilir. Ortak bir erişim anahtarının tüm kullanıcılar için kullanılması her senaryoda uygun değildir.
+
+Bu sorunun çözümünde araç tanımı ile bağlantı profili birbirinden ayrılmıştır. Bağlantı profili (\textit{Connection Profile}), bir servisin onaylı hedefini ve kimlik doğrulama yöntemini tanımlar. Araç, gerektiğinde bu profile bağlanarak ayrı bir işlevi temsil eder. Böylece aynı hizmete ait farklı araçlarda bağlantı bilgilerinin tekrar tekrar tanımlanmasına gerek kalmaz.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Araştırma sisteminde desteklenen kimlik doğrulama yapılandırmaları}
+\label{tab:ch5-auth}
+\begin{tabular}{L{0.27\textwidth}L{0.64\textwidth}}
+\toprule
+\textbf{Yapılandırma} & \textbf{Açıklama}\\
+\midrule
+Kimlik doğrulamasız & Hizmetin erişim bilgisi gerektirmediği, izin verilen bağlantılar.\\
+API anahtarı / Bearer token & Özel HTTP aracında tanımlanan paylaşımlı başlık bilgisi; sır sunucu tarafında saklanır.\\
+Paylaşımlı hesap & Uygun yapılandırmada belirli kullanıcılarla sınırlandırılmış ortak bağlantı bilgisi.\\
+Kullanıcıya özgü hesap & Kullanıcının entegrasyon oturumunun kendi kimliği ve kurum kapsamıyla ilişkilendirilmesi.\\
+Token yenileme & Desteklenen bağlantı yöntemlerinde süresi dolan erişim bilgisinin yenileme bilgisiyle tekrar elde edilmesi.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+İncelenen arayüzde bağlantı profilinin oluşturulması, etkinleştirilmesi ve kimlik doğrulama yönteminin seçilmesi için ayrı yönetim alanları bulunur. Kullanıcının kendi hesabını bağlayabildiği entegrasyon ekranı da geliştirilmiştir. Desteklenen oturum bağlantılarında erişim ve yenileme bilgileri sunucu tarafında şifreli biçimde saklanır; modelin araç parametreleri arasına doğrudan yerleştirilmez. Uygulamada OAuth tabanlı yenileme için yapılandırma seçenekleri ile kuruma özgü bir oturum adaptörü bulunmaktadır. Bunların tüm sağlayıcılarla uyumlu olduğu veya bütün OAuth bağlanma akışlarının kurumsal denemede çalıştırıldığı iddia edilmemektedir.
+
+OAuth 2.0 standardında yetkilendirme sunucusu tarafından verilen yenileme belirteci (\textit{refresh token}), süresi dolmuş erişim belirtecinin yerine yeni bir erişim belirteci alınmasını sağlayabilir. Yenileme işlemi başlangıçta verilen yetkinin genişletilmesi değildir (Hardt, 2012). MCP şartnamesi de HTTP taşımalarında yetkilendirmeyi ayrı bir protokol konusu olarak ele almaktadır (Model Context Protocol, 2025, Authorization).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=.85cm,text width=5.5cm,fill=gray!7}]
+\node[box,fill=blue!8] (a) at (0,0) {Yetkili kullanıcı ve bağlantı profili};
+\node[box] (b) at (0,-1.2) {Şifreli oturum bilgisinin sunucuda çözümlenmesi};
+\node[box,fill=yellow!15] (c) at (0,-2.55) {Erişim belirteci kullanılabilir mi?};
+\node[box,text width=4.2cm] (d) at (-3.25,-4.15) {Geçerli belirteç ile\\yetkili servis çağrısı};
+\node[box,text width=4.2cm] (e) at (3.25,-4.15) {Desteklenen yöntemle\\belirteç yenileme};
+\node[box,fill=green!10,text width=4.2cm] (f) at (-3.25,-5.8) {Servis yanıtı};
+\node[box,fill=red!8,text width=4.2cm] (g) at (3.25,-5.8) {Başarısızsa çağrıyı durdur\\ve yeniden bağlantı iste};
+\draw[->,thick] (a)--(b);
+\draw[->,thick] (b)--(c);
+\draw[->] (c.south)--node[above left,font=\scriptsize]{Evet}(d.north);
+\draw[->] (c.south)--node[above right,font=\scriptsize]{Hayır}(e.north);
+\draw[->] (e.west)--node[above,font=\scriptsize]{Başarılı}(d.east);
+\draw[->] (d)--(f);
+\draw[->] (e)--(g);
+\end{tikzpicture}
+\caption{Kullanıcıya özgü bağlantıda erişim belirteci yönetiminin şematik gösterimi (yazarın çizimi).}
+\label{fig:ch5-refresh}
+\end{figure}
+
+Belirtecin geçerliliğinin kontrol edilmesi ve gerekli durumlarda yenilenmesi sunucu tarafındaki bağlantı çözücüsüne bırakılmıştır. İncelenen uygulamada eşzamanlı yenilemelerin birbiriyle çakışmasını azaltmak için kayıt sürümü ve geçici yenileme kilidi dikkate alınmaktadır. Uygun bağlantı veya geçerli yetki bulunmadığında araç çağrısı reddedilebilir. Kimlik doğrulamanın başarısız olması durumunda modelin başka bir kullanıcının bilgileriyle aynı çağrıyı gerçekleştirmesi uygun bir geri dönüş yöntemi değildir.
+
+\subsection{Güvenlik Katmanı ve Veri Gizliliği}
+
+Araç çağırma desteğinin sisteme eklenmesiyle güvenlik sınırı genişlemektedir. Dil modelinin ürettiği araç adı veya giriş parametreleri, doğrudan yetkili bir işlem olarak kabul edilmemelidir. Benzer biçimde, harici bir servisten dönen içerik de uygulamaya yeni yetki veren bir talimat olarak değerlendirilmemelidir.
+
+Araştırma sisteminde güvenlik denetimleri araç keşfi, bağlantı yapılandırması, çağrı yürütme ve sonuç işleme aşamalarında ele alınmıştır. Araç tanımlama yetkisi yönetim işlevlerinden ayrılır; sunucu tarafında kullanıcı ve kurum bağlamı, araç erişimi ve onaylı hedef koşulları dikkate alınır. Özel HTTP araçlarının hedefleri ve giriş şemaları doğrulanır. Özel ağlara erişim için açık hedef onayı gibi ek denetimler yapılandırılabilmektedir. Bu kontrollerin bulunması, tüm olası güvenlik açıklarının giderildiği anlamına gelmemektedir.
+
+Harici MCP sunucularından keşfedilen araçlar arasından izin verilenler seçilir. Sistemin kendi MCP sunucusunda ise dışarıya açılabilecek araçlar salt okunur işlevlerle sınırlandırılmıştır. Yönetim ekranında hassasiyet kategorileri ve maskelenecek alanlar belirlenebilir; sunucudan dönen sonuçlarda korunan alanlar ve yapılandırılmış kişisel veri örüntüleri için maskeleme uygulanmaktadır. Ayrıca azami sonuç boyutu, istek sıklığı ve yürütme kayıtları gibi denetimler bulunmaktadır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Araç entegrasyonundaki riskler ve uygulanan denetimlerin kapsamı}
+\label{tab:ch5-security}
+\begin{tabular}{L{0.30\textwidth}L{0.61\textwidth}}
+\toprule
+\textbf{Risk} & \textbf{Denetim}\\
+\midrule
+Yetkisiz araç çağrısı & Kullanıcıya uygun katalog, erişim kapsamı ve yönetici onaylı araç seçimi.\\
+Güvenilmeyen ağ hedefi & Hedef doğrulama ve özel ağ bağlantılarında ek onay.\\
+Kimlik bilgisinin açığa çıkması & Sunucu tarafında şifreli saklama; araç argümanlarından ayrı kimlik bilgisi yönetimi.\\
+Geçersiz parametreler & Araç giriş şemasının yürütme öncesinde denetlenmesi.\\
+Hassas sonuçların ifşası & Yapılandırılmış maskeleme, hassas alan kuralları ve dışa açılan MCP araçlarında salt okunur erişim.\\
+Aşırı kaynak tüketimi & Zaman aşımı, yanıt boyutu ve ilgili MCP sunucusunda istek sıklığı sınırı.\\
+İzlenemeyen işlemler & Yürütme geçmişi, durum ve gecikme bilgileri ile denetim kayıtları.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Özellikle maskeleme, erişim yetkilendirmesinin yerine kullanılmamıştır. Öncelikle izinli bilgiye erişim koşullarının sağlanması, ardından gerekli veri koruma kurallarının uygulanması gerekir. Ayrıca alan adı ve örüntü tabanlı maskelemenin bütün hassas içerikleri tespit ettiği varsayılamaz. Bu çalışmanın kapsamlı gizlilik, veri sınıflandırma ve yerel model tercihleriyle ilgili değerlendirmesi Bölüm~10'da genişletilecektir.
+
+\subsection{Sistemin MCP İstemcisi ve MCP Sunucusu Olarak Kullanılması}
+
+Araştırma sisteminde MCP entegrasyonu iki yönde ele alınmıştır. İlk yönde sistem istemci olarak harici MCP sunucularına bağlanır. Yönetim ekranından sunucu tanımı, Streamable HTTP adresi ve desteklenen kimlik doğrulama yöntemi seçilebilir. Bağlantı kurulduktan sonra sunulan araçlar keşfedilir ve yalnızca yöneticinin belirlediği araçlara izin verilir. Bağlantı durumu ve son yürütmeler arayüzde izlenebilir.
+
+İkinci yönde sistem kendi MCP sunucusu üzerinden yetkili dış istemcilerin onaylanmış araçlara erişebilmesini sağlar. Dış istemciler için bağlantı bilgileri oluşturulabilir, erişim kapsamı belirlenebilir ve gerektiğinde bu erişim iptal edilebilir. İncelenen uygulamada dışarıya açılan araçlar için salt okunur çalışma ve veri koruma kuralları bulunmaktadır. Bu yön, dış uygulamaların kurumsal hizmetlere doğrudan ve denetimsiz biçimde bağlanması yerine araştırma sisteminin denetimli bir arayüz olarak kullanılabilmesine olanak tanımaktadır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=1.0cm,fill=gray!7,text width=3.0cm}]
+\node[box] (a) at (-4.5,0) {Yetkili dış\\MCP istemcileri};
+\node[box,fill=blue!8,text width=4cm] (b) at (0,0) {Araştırma sistemi\\MCP sunucu / istemci};
+\node[box] (c) at (4.5,0) {Harici MCP\\sunucuları};
+\node[box,fill=yellow!12,text width=5cm] (d) at (0,-1.75) {Ortak katalog, yetkilendirme\\ve veri koruma};
+\node[box,fill=green!8,text width=5cm] (e) at (0,-3.35) {İzin verilen yerleşik\\ve özel HTTP araçları};
+\draw[<->,thick] (a)--(b);
+\draw[<->,thick] (b)--(c);
+\draw[<->,thick] (b)--(d);
+\draw[<->,thick] (d)--(e);
+\end{tikzpicture}
+\caption{Sistemin gelen ve giden MCP bağlantılarındaki iki yönlü rolü (yazarın çizimi).}
+\label{fig:ch5-dual-mcp}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Uygulamada incelenen araç ve bağlantı yönetimi ekranları}
+\label{tab:ch5-screens}
+\begin{tabular}{L{0.26\textwidth}L{0.65\textwidth}}
+\toprule
+\textbf{Ekran} & \textbf{Başlıca işlevler}\\
+\midrule
+Custom Tools & Özel araç oluşturma, düzenleme, örnek çağrı ile test etme ve yürütme geçmişini inceleme.\\
+Connection Profiles & Bağlantı hedefi, kimlik doğrulama stratejisi ve bağlantı yetkilerinin yönetimi.\\
+Integrations & Kullanıcı hesabına özgü desteklenen entegrasyonların bağlanması ve durum izleme.\\
+MCP Clients & Harici sunucu ekleme, araç keşfi, araç izinleri ve yürütme kayıtları.\\
+MCP Server & Dışa açılacak araçları, dış istemcileri, veri koruma politikalarını ve erişim kayıtlarını yönetme.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kurumsal Uygulama Denemeleri ve İşlevsel Gözlemler}
+
+Geliştirilen araç entegrasyonu gerçek bir kurumsal uygulama ortamında denenmiştir. Araştırmacının gözlemlerine göre önceden tanımlanmış servis işlemlerinin çağrılması, gerekli kimlik doğrulamasının gerçekleştirilmesi ve dönen verilerin cevap üretiminde kullanılması bakımından olumlu sonuçlar elde edilmiştir. Özellikle mevcut servislerin yeni araç olarak arayüzden eklenebilmesi, her entegrasyon için ayrı uygulama kodu yazılması ihtiyacını azaltan bir çözüm olmuştur.
+
+İlk denemelerde karşılaşılan kimlik doğrulama gereksinimleri, bağlantı profilleri ve desteklenen oturum yenileme mekanizmaları ile ele alınmıştır. Bu işlevsel ilerleme, araştırmanın yalnızca statik dokümanlara cevap veren RAG sistemi olarak kalmamasını sağlamış; dış uygulamalara erişebilen bir ajan mimarisinin geliştirilmesine katkıda bulunmuştur.
+
+Bununla birlikte kaynak kodda bir işlevin bulunması ile o işlevin tüm kurumsal senaryolarda başarıyla çalıştığının deneysel olarak kanıtlanması farklıdır. Aşağıdaki senaryolar, uygulamanın doğrulanmasında kullanılabilecek değerlendirme çerçevesini örneklemektedir. Bunlara ilişkin tamamlanmış deney sonucu, başarı yüzdesi veya karşılaştırmalı gecikme ölçümü sunulmamaktadır; kayıtlar mevcut olduğunda Bölüm~13'te değerlendirilebilir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Araç ve MCP entegrasyonu için örnek değerlendirme senaryoları}
+\label{tab:ch5-eval}
+\begin{tabular}{L{0.31\textwidth}L{0.60\textwidth}}
+\toprule
+\textbf{Senaryo} & \textbf{Beklenen davranış}\\
+\midrule
+Yeni HTTP araç tanımı & Desteklenen ve onaylı mevcut API işleminin uygulama kodunu değiştirmeden kataloğa eklenebilmesi.\\
+MCP keşfi & Harici sunucunun araçlarının bulunması ve yalnızca onaylı olanların kullanılabilmesi.\\
+Kullanıcıya özgü istek & Her kullanıcının, uygun bağlantı hesabı ve erişim kapsamıyla servis çağrısı yapabilmesi.\\
+Süresi dolmuş belirteç & Desteklenen yenileme başarılıysa geçerli belirteçle devam edilmesi; başarısızsa güvenli hata.\\
+Geçersiz araç girdisi & Şemaya aykırı parametreler için yürütmenin reddedilmesi.\\
+Hassas çıktı & Dışa sunulan MCP sonucunda yapılandırılmış maskeleme kurallarının uygulanması.\\
+Kapsam dışı soru & Yetersiz araç kapsamı durumunda eksik kanıtın belirlenmesi; desteklenmeyen sonucun kesin bilgi olarak sunulmaması.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sabit Uç Noktaların Sınırları ve Anlamsal Katmana Geçiş}
+
+Kurumsal denemelerde araç çağırma yaklaşımının başarılı olmasına rağmen, yöneticilerin doğal dilde sordukları bazı soruların mevcut uç noktaların işlevsel kapsamını aştığı görülmüştür. Bir servis belirli bir raporu veya filtrelenmiş kayıt listesini döndürebilir. Ancak kullanıcı bu kayıtların farklı gruplar arasında karşılaştırılmasını, yeni bir ölçütün hesaplanmasını veya birden fazla dönemin birlikte analiz edilmesini isteyebilir.
+
+Kurum verisi içermeyen temsili bir örnekte, aylık istatistikleri veren bir araç tanımlanmış olsun. Kullanıcı yalnızca belirli bir ayın istatistiğini sorarsa mevcut araç yeterli olabilir. İki ayın karşılaştırılması için aynı aracın farklı parametrelerle birden fazla kez çağrılması ve sonuçların uygun şekilde birleştirilmesi gerekebilir. Gruplar bazında sıralama, belirli bir kuralı aşan kayıtların seçilmesi veya başka veri kümeleriyle ilişkilendirilmesi isteniyorsa servis tarafından döndürülen verinin ayrıntı düzeyi yetersiz kalabilir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Sabit servis sözleşmesinin kapsamı ve temsili yönetici soruları}
+\label{tab:ch5-endpoint-limits}
+\begin{tabular}{L{0.42\textwidth}L{0.49\textwidth}}
+\toprule
+\textbf{Temsili soru} & \textbf{Araç kapsamına ilişkin gereksinim}\\
+\midrule
+Bir ayın toplamı nedir? & İlgili hazır rapor aracı yeterli olabilir.\\
+İki ay arasında yüzde değişim nedir? & İki dönemin eksiksiz verisi ve deterministik hesaplama gerekir.\\
+En yüksek değere sahip on grup hangileridir? & Grup düzeyinde kayıt veya sıralama işlemi gerekir.\\
+Bir eşiği aşan grupları diğer ölçütlerle karşılaştır. & İlgili ölçütler, filtreleme ve ilişkilendirme desteği gerekir.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu tür ihtiyaçlar için her yeni soruya karşılık yeni bir uç nokta geliştirilmesi ve bunun yeniden araç kataloğuna tanımlanması mümkündür. Ancak soruların açık uçlu olduğu bir ortamda bu yöntem önemli bir bakım yükü doğurur. Kullanıcı arayüzünden araç eklenmesi entegrasyon işini kolaylaştırsa da var olmayan bir servis işlevini üretmez. Araç sayısı arttıkça benzer işlevlerin ayrı ayrı yönetilmesi ve planlayıcının doğru aracı seçmesi de daha karmaşık hâle gelebilir.
+
+Burada ortaya çıkan sınırlama MCP protokolünün kendisinden değil, araştırmanın bu aşamasında erişilen araçların önceden tanımlanmış işlem sözleşmelerine bağımlı olmasından kaynaklanmaktadır. MCP ile dinamik sorgulama yapabilen bir araç da sunulabilir; bu durumda gerekli sorgu yeteneklerinin, veri modelinin ve güvenlik denetimlerinin ayrıca tasarlanması gerekir.
+
+Bu nedenle bir sonraki geliştirme aşamasında, doğal dildeki analitik soruları yetkili ölçütler, boyutlar, ilişkiler ve filtreler üzerinden değerlendirebilecek bir anlamsal katman (\textit{Semantic Layer}) üzerinde çalışılmıştır. Amaç her olası soruya ayrı servis geliştirmek yerine, kontrollü bir veri modeli içinde yeni analitik istekleri ifade edebilmektir. Anlamsal katman, MCP ve araç çağırmanın yerine geçen bir bileşen olarak değil, mevcut mimariyi tamamlayan bir veri analitiği yeteneği olarak ele alınmıştır. Böylece araştırma, belge temelli bilgi erişiminden dış araç entegrasyonuna ve oradan dinamik, yetkili veri analitiğine doğru genişlemiştir. Bu genişlemenin veri modeli ve uygulama mimarisi bir sonraki bölümde açıklanmaktadır.
