@@ -163,10 +163,10 @@ SQL onarım zaman bütçesi & 45 sn & Onarım sürecinin zamanını sınırland�
 Grafikte araç sonucundan sonra yeniden planlama geçişi yapılırken model çağrısı sayacında ek pay bırakılmaktadır. Bu sınırlar, kullanıcı isteğinin iptal edilmesi ve mevcut sonlandırma durumuyla birlikte değerlendirilir. Sayaçla izlenmeyen harici sağlayıcı işlemlerinin de mutlaka aynı sınır içinde olduğu varsayılmamalıdır. Maliyet; modelin girdi ve çıktı belirteçleri, sağlayıcı ücretleri, araç çalıştırma ve işlem gecikmesi gibi ek bileşenlerden de etkilenir.
 
 \[
-C_{\mathrm{istek}}
+C_{\mathrm{req}}
 = \sum_{j=1}^{n} C_{\mathrm{model},j}
-+ \sum_{k=1}^{m} C_{\mathrm{araç},k}
-+ C_{\mathrm{altyapı}} .
++ \sum_{k=1}^{m} C_{\mathrm{tool},k}
++ C_{\mathrm{infra}} .
 \]
 
 Bu ifade maliyet bileşenlerinin kavramsal bir gösterimidir; ölçülmüş maliyet sonucu değildir. Sistemde istenen hesaplama eksiksiz, yetkili ve uygun gruplama düzeyindeki veri üzerinden deterministik olarak yapılabiliyorsa, tekrar veri edinimi veya modelin sayıları metinsel bağlam üzerinden hesaplaması yerine yerel hesaplama seçeneği değerlendirilebilir. Örneğin iki karşılaştırılabilir sayısal değerin farkı doğrudan hesaplanabilir. Eksik dönem verisini hesaplama yoluyla telafi etmek ise mümkün değildir. Maliyet ve model sağlayıcısı seçimi on birinci bölümde daha ayrıntılı ele alınacaktır.
