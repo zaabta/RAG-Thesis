@@ -1,2 +1,288 @@
 \section{Ajan Orkestrasyonu ve Model Bağımsız Mimari}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:agent-orchestration}
+
+Önceki bölümlerde RAG ile doküman tabanlı bilgi erişimi, araç çağırma ve MCP entegrasyonu ile semantik veri analitiği açıklanmıştır. Bu bileşenlerin tek tek çalışması, doğal dilde ifade edilen her isteğin uygun biçimde karşılanabilmesi için yeterli değildir. Araştırmanın bu aşamasında temel problem, hangi bilgi kaynağının kullanılacağına, işlemlerin hangi sırayla yürütüleceğine ve elde edilen bilginin cevap için yeterli olup olmadığına karar veren ortak bir mimarinin geliştirilmesidir.
+
+Bu bölümdeki teknik açıklamalar kaynak kodun statik incelemesine, geliştirme sürecine ilişkin nitel gözlemler ise araştırmacının kurumsal denemelerine dayanmaktadır. Şekiller ve örnekler anonimleştirilmiş olup gerçek kurum veya kullanıcı verisi içermez. Kaynak kodda bulunan yapılandırma seçenekleri ve yürütme sınırları deneysel başarı ölçümleri olarak sunulmamaktadır.
+
+\subsection{Geleneksel RAG Akışından Ajan Tabanlı Mimariye Geçiş}
+
+Araştırmanın ilk aşamasında temel işlem, kullanıcı sorusuyla ilişkili belge parçalarının bulunması ve bunların dil modeline bağlam olarak verilmesidir. Bu yaklaşım doküman tabanlı sorular açısından kullanışlıdır. Ancak bir sorunun güncel sistem kayıtları, yapılandırılmış hesaplama veya birden fazla bilgi kaynağı gerektirmesi halinde önceden belirlenmiş tek bir geri getirme yolu yetersiz kalabilir.
+
+Örneğin bir raporun içeriğinin açıklanması ile raporda belirtilen bir kurala operasyonel kayıtların uyup uymadığının belirlenmesi farklı bilgi edinme işlemleri gerektirir. Birinci soruda belge araması yeterli olabilirken ikinci soruda yapılandırılmış veri analizi ve karşılaştırma da gereklidir. Sadece dil modeline daha fazla metin göndermek bu tür bir isteğin doğru çözülmesini garanti etmez.
+
+ReAct çalışması, dil modelinin dış ortamla etkileşim kurmasını, eylemler gerçekleştirmesini ve edinilen bilgiyi sonraki kararlarla ilişkilendirmesini ele alan akademik yaklaşımlardan biridir (Yao ve diğerleri, 2023). Bu araştırmanın amacı söz konusu yöntemi bire bir yeniden uygulamak veya ona karşı deneysel üstünlük öne sürmek değildir. Buradaki mühendislik gereksinimi, farklı kaynaklardan bilgi elde eden bir ajanın yürütme sürecini denetlenebilir ve sınırlandırılabilir bir yapıda organize etmektir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=4.3cm,minimum height=.8cm,fill=gray!7}]
+\node[box,fill=blue!8] (a) at (-3,0) {İlk RAG yaklaşımı};
+\node[box,fill=blue!8] (b) at (3,0) {Ajan tabanlı yaklaşım};
+\node[box] (c) at (-3,-1.3) {Kullanıcı sorusu};
+\node[box] (d) at (3,-1.3) {Kullanıcı sorusu};
+\node[box] (e) at (-3,-2.6) {Belge geri getirme};
+\node[box] (f) at (3,-2.6) {Dinamik kaynak ve araç seçimi};
+\node[box] (g) at (-3,-3.9) {Bağlam ile model çağrısı};
+\node[box,fill=yellow!12] (h) at (3,-3.9) {Araç yürütme ve kanıt değerlendirme};
+\node[box,fill=green!10] (i) at (-3,-5.2) {Cevap};
+\node[box,fill=green!10] (j) at (3,-5.2) {Cevap veya yetersizlik bildirimi};
+\draw[->] (a)--(c); \draw[->] (b)--(d);
+\draw[->] (c)--(e); \draw[->] (d)--(f);
+\draw[->] (e)--(g); \draw[->] (f)--(h);
+\draw[->] (g)--(i); \draw[->] (h)--(j);
+\draw[->] (h.east)--(6,-3.9)--(6,-2.6)--(f.east);
+\end{tikzpicture}
+\caption{İlk RAG akışından dinamik ajan yürütmesine geçiş (yazarın çizimi).}
+\label{fig:ch7-evolution}
+\end{figure}
+
+\subsection{LangGraph ile Durum Tabanlı Ajan Orkestrasyonu}
+
+Ajanın yürütme sürecinde birden fazla karar ve işlem gerçekleşebileceği için uygulama bir durum grafiği kullanmaktadır. LangGraph, durum bilgisi taşıyan ajanların ve iş akışlarının orkestrasyonuna yönelik bir yazılım çerçevesidir (LangChain, t.y.). Araştırma sisteminde grafik, karar verme, araç yürütme ve cevap oluşturma sorumluluklarının ayrılmasını sağlar.
+
+Kaynak kodda üç ana düğüm tanımlanmıştır: ajan düğümü (\texttt{agent}), araç yürütücü (\texttt{tool\_executor}) ve cevap sağlayıcı (\texttt{answer\_provider}). Router ve Planner farklı model rolleridir ancak grafikte iki ayrı fiziksel düğüm değildir. İlk karar ve sonraki planlama işlemleri ajan düğümü içerisinde farklı çalışma zamanı model yapılandırmalarıyla yürütülür. Bu ayrım, mantıksal rol ile fiziksel yürütme düğümünü birbirine karıştırmamak açısından önemlidir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=5.8cm,minimum height=1cm,fill=gray!7}]
+\node[box,fill=blue!8] (s) at (0,0) {Başlangıç ve istek bağlamı};
+\node[box,fill=blue!8] (a) at (0,-1.65) {\textbf{Agent}\\İlk karar: Router; sonraki kararlar: Planner};
+\node[box,fill=yellow!12] (t) at (0,-3.65) {\textbf{Tool Executor}\\İzinli seçimi yürüt ve sonucu kaydet};
+\node[box,fill=green!10] (p) at (0,-5.65) {\textbf{Answer Provider}\\Cevap veya yetersizlik bildirimi};
+\node[box] (z) at (0,-7.15) {Bitiş};
+\draw[->,thick] (s)--(a);
+\draw[->,thick] (a)--node[right,font=\scriptsize]{Bekleyen araç}(t);
+\draw[->,thick] (t)--node[right,font=\scriptsize]{Cevap aşaması}(p);
+\draw[->,thick] (p)--(z);
+\draw[->] (a.west)--(-5.2,-1.65)--node[left,font=\scriptsize,align=right]{Araç yok\\veya sınır}(-5.2,-5.65)--(p.west);
+\draw[->] (t.east)--(5.2,-3.65)--node[right,font=\scriptsize,align=left]{Yeniden\\değerlendir}(5.2,-1.65)--(a.east);
+\draw[->] (t.east) .. controls (4.2,-2.9) and (4.2,-4.4) .. (t.south east);
+\node[font=\scriptsize,align=center] at (4.0,-4.55) {Sıradaki araç};
+\end{tikzpicture}
+\caption{Uygulamadaki ana LangGraph düğümleri ve koşullu geçişler (yazarın çizimi).}
+\label{fig:ch7-graph}
+\end{figure}
+
+Şekil~\ref{fig:ch7-graph}'de ajan izinli araç seçimleri oluşturduğunda yürütücüye geçilir. Bekleyen birden fazla işlem varsa yürütücü sıradaki işlemi alabilir. Elde edilen sonuç eksikse, yürütme hatası oluşmuşsa veya yeniden değerlendirme gerekiyorsa mevcut bütçe içerisinde ajan düğümüne dönülebilir. Cevap aşamasına geçiş her zaman başarılı bilgi edinildiğini ifade etmez; eksik bilgi veya sonlandırma nedenine uygun bir açıklama da üretilebilir.
+
+Durum yaklaşımında modele yalnızca son mesajın verilmesi yerine, istekle ilgili sınırlı geçmiş, araç kataloğu, yürütülmüş işlemler ve elde edilen kanıtlar kullanılabilir. Ajan grafiği bütün dahili servislerin tek bir süreçte çalıştığı anlamına gelmez. Belge arama, SQL analitiği veya MCP bağlantıları ayrı bileşenlerde gerçekleştirilen işlemlerdir; grafik bunların çağrı sırasını ve sonuçlarının sonraki kararlara etkisini düzenler.
+
+\subsection{Yönlendirme ve Uygun Bilgi Kaynağının Seçimi}
+
+İlk model çağrısı, mevcut kaynakların ve kullanıcı isteğinin değerlendirilmesini sağlayan yönlendirme rolüne atanır. Konuşma ve çalışma alanına ilişkin istekler ayrıştırılabilir. Genel bir konuşma isteğinin kurumsal veri erişimini gerektirmemesi mümkünken güncel bir operasyonel bilgi talebi yetkili araç veya belge kaynağı gerektirebilir.
+
+Yönlendirme yalnızca sabit anahtar kelimeler aracılığıyla bir belge koleksiyonunun seçilmesi değildir. İlk karar uygun işlem yoluna yönelik bir plan oluşturabilir. Bu karar sonraki aşamalarda ortaya çıkan bilgiye göre değiştirilebilir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Temsili soru türleri ve kullanılabilecek bilgi kaynakları}
+\label{tab:ch7-sources}
+\begin{tabular}{L{0.36\textwidth}L{0.53\textwidth}}
+\toprule
+\textbf{Soru türü} & \textbf{Uygun olabilecek işlem}\\
+\midrule
+Bir belgedeki kuralın açıklanması & RAG ile ilgili belge parçalarının aranması.\\
+Elektronik tablodaki hücrelerin incelenmesi & Yapılandırılmış tablo araması veya analitik araç.\\
+Gruplara göre dönemsel toplamların bulunması & Semantik SQL analitiği.\\
+Harici hizmetteki güncel kaydın alınması & İzinli HTTP veya MCP aracı.\\
+İki sayısal değerin karşılaştırılması & Uygun kapsamda deterministik hesaplama.\\
+Belge kuralı ile kayıtların karşılaştırılması & Birden fazla ilgili kaynağın seçilmesi.\\
+Kurumsal bilgi gerektirmeyen konuşma & Uygun olduğunda doğrudan cevap yolu.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:ch7-sources}'deki eşleşmeler örnektir; bütün sorular için deterministik eşleştirme veya tamamlanmış yönlendirme testi değildir. Araç seçimi yanlış olabilir, istenen kaynak katalogda bulunmayabilir veya erişim politikası nedeniyle kullanılamayabilir. Bu durumda sistemin cevabı destekleyen bilgi varmış gibi sunması yerine belirsizliği ifade edebilmesi gerekir.
+
+\subsection{Dinamik Planlama ve Yapılandırılmış Karar Üretimi}
+
+İlk yönlendirmeden sonra gerekli olduğunda Planner rolü devreye girer. Planlayıcının görevi kullanıcının isteğini karşılamak için uygun işlemleri belirlemek ve mevcut kanıtları değerlendirmektir. Uygulamadaki plan temsilinde araç kimliği ve parametreleri, arama sorgusu ve kaynak bilgisi, birden fazla adım, eksik alanlar ve kanıt değerlendirmesi gibi öğeler bulunabilir.
+
+Modelden alınan kararlar yapılandırılmış çıktı şeması ile sınırlandırılmıştır. Böylece araç çağırma kararı ile doğrudan cevap verme kararı teknik olarak farklı biçimde işlenebilir. Şemanın doğrulanması, dönen yapının beklenen alanları içerdiğini kontrol eder; modelin seçiminin anlamsal olarak doğru olduğunu garanti etmez. Araç erişilebilirliği, parametre uygunluğu ve kaynak kapsamı için ek kontroller gereklidir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Ajan planının mevcut işlem türleri}
+\label{tab:ch7-plans}
+\begin{tabular}{L{0.25\textwidth}L{0.64\textwidth}}
+\toprule
+\textbf{İşlem} & \textbf{Anlamı}\\
+\midrule
+Respond & Uygun durumda mevcut bağlam üzerinden cevap aşamasına geçme.\\
+Retrieve & İlgili bilgi kaynağında geri getirme işlemi isteme.\\
+Registered tool & Katalogdaki belirli bir aracı parametreleriyle seçme.\\
+Sequence & Birden fazla geri getirme veya araç çağırma adımını tanımlama.\\
+Clarify & İstek veya gerekli araç parametresi eksikse açıklama isteme.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+İncelenen plan şemasında bir işlem dizisi iki ile dört adım arasında tanımlanabilmektedir. Bu sınır bütün isteğin toplam araç kullanımı ile aynı şey değildir; grafiğin birden fazla planlama döngüsü içerebilmesi nedeniyle toplam yürütme ayrıca sınırlandırılmaktadır. Kanıt yeterliliğine ilişkin yeterli, kısmi veya yetersiz durumları, eksik bilgi açıklamaları ve desteklenen geri dönüş seçenekleri planın parçası olarak ifade edilebilir.
+
+Örneğin bir dokümandaki kural ile belirli döneme ait yapılandırılmış kayıtların karşılaştırılması istendiğinde planın önce ilgili kuralı araması ve ardından uygun veri kaynağına yönelmesi gerekebilir. İlk araç sonucu yanlış döneme ilişkinse yeni bir sorgu gerekebilir. Bu örnek, çoklu kanıtın bütün senaryolarda eksiksiz işlendiği yönünde bir deney sonucu değildir. Kanıtların uyumluluğu ve birlikte değerlendirilmesi bir sonraki bölümde ele alınacaktır.
+
+\subsection{Araç Yürütme ve Ajan Durumunun Yönetimi}
+
+Planlayıcının oluşturduğu araç çağrısı doğrudan bir dış servis isteği olarak kabul edilmez. Yürütme bileşeni, katalogdaki tanıma ve kullanıcı bağlamına göre uygulanabilir işlemleri yürütür. Bu katman RAG, özel HTTP ve MCP araçları ile semantik analitiği ortak ajan akışına bağlar.
+
+Tamamlanan bir araç çağrısının varlığı tek başına kullanıcı isteğinin bütün boyutlarıyla karşılandığını göstermez. Örneğin bir servis başarıyla cevap vermiş fakat sadece bir dönemin kayıtlarını döndürmüş olabilir. İncelenen grafikte salt okunur bir çağrının tamamlanması sonrasında, açıkça doğrulanmış yeterli kapsam bulunmadığında yeniden değerlendirme yapılabilir. Hata veya kaynak sınırlaması gibi durumlar da kalan bütçe içerisinde planlayıcıya geri dönüşe neden olabilir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=3.15cm,minimum height=1cm,fill=gray!7},wide/.style={box,text width=10cm}]
+\node[wide,fill=blue!8] (a) at (0,0) {Doğrulanabilir plan ve yetkili araç kataloğu};
+\node[box] (b) at (-4,-1.65) {Belge ve tablo\\bilgi erişimi};
+\node[box] (c) at (0,-1.65) {Semantik SQL\\ve hesaplama};
+\node[box] (d) at (4,-1.65) {HTTP ve MCP\\araçları};
+\node[wide,fill=green!10] (e) at (0,-3.3) {Araç sonucu, hata veya kaynak sınırlaması};
+\node[wide,fill=yellow!12] (f) at (0,-4.65) {Duruma ekle ve sonraki grafik geçişini belirle};
+\draw[->] (a.south)--(b.north); \draw[->] (a.south)--(c.north); \draw[->] (a.south)--(d.north);
+\draw[->] (b.south)--(e.north); \draw[->] (c.south)--(e.north); \draw[->] (d.south)--(e.north);
+\draw[->,thick] (e)--(f);
+\end{tikzpicture}
+\caption{Farklı araçların ortak ajan durumuna bağlanması (yazarın çizimi).}
+\label{fig:ch7-tools}
+\end{figure}
+
+İşlemlerin ayrı biçimde temsil edilmesi, başarısız çağrıların başarılı kanıtlarla karıştırılmamasına yardımcı olur. Model çağrısı ile teknik yürütme arasındaki sorumluluk ayrımını korur. Araç sonucu izinli ve uygun biçimde işlenmeden cevap modeli için güvenilir bilgi olarak değerlendirilmemelidir. Cevap sağlayıcının görevi, elde edilen bilgiyi kullanıcı isteğine uygun biçimde sunmaktır; araca erişim veya yeni kayıt üretme yetkisi bu role kendiliğinden verilmez.
+
+\subsection{Model Bağımsızlık ve Sağlayıcı Adaptasyonu}
+
+Araştırmanın geliştirme sürecinde yerel dil modelleri kullanılarak verinin kurum sınırları içerisinde işlenmesi amaçlanmıştır. Araştırmacının nitel gözlemlerine göre bazı yerel modeller karmaşık analitik ve planlama görevleri için beklenen cevap kalitesini her zaman sağlayamamış, ayrıca bunların çalıştırılması önemli hesaplama kaynakları gerektirmiştir. Bu gözlemler bütün yerel modellerin yetersiz veya bulut modellerinin her koşulda daha ekonomik olduğunu göstermemektedir. Model, donanım, iş yükü ve veri koruma gereksinimleri sonucu değiştirebilir.
+
+Bu nedenle tek bir modele ve sağlayıcıya bağlı kalmak yerine, farklı görevler için çalışma zamanı model seçimi desteklenmiştir. Router, Planner ve Answer rolleri ayrı yapılandırma nesnelerine sahiptir. RAG görevleri için de ayrı model yapılandırması bulunmaktadır. İlk yönlendirmede kullanılan model ile tekrar planlama veya cevap oluşturma aşamasındaki modelin aynı olması zorunlu değildir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=2.9cm,minimum height=.95cm,fill=gray!7},wide/.style={box,text width=10.5cm}]
+\node[box] (r) at (-4,0) {Router\\İlk karar};
+\node[box] (p) at (0,0) {Planner\\Sonraki kararlar};
+\node[box] (a) at (4,0) {Answer\\Cevap üretimi};
+\node[wide,fill=blue!8] (b) at (0,-1.7) {Rol bazlı çalışma zamanı model yapılandırması};
+\node[wide,fill=yellow!12] (c) at (0,-3.0) {Ortak model adaptörü ve yetenek denetimi};
+\node[box,fill=green!10,text width=2.5cm] (d) at (-4.5,-4.7) {Ollama\\Yerel};
+\node[box,text width=2.5cm] (e) at (-1.5,-4.7) {OpenAI};
+\node[box,text width=2.5cm] (f) at (1.5,-4.7) {Google};
+\node[box,text width=2.5cm] (g) at (4.5,-4.7) {OpenRouter};
+\draw[->] (r.south)--(b.north); \draw[->] (p.south)--(b.north); \draw[->] (a.south)--(b.north);
+\draw[->,thick] (b)--(c);
+\draw[->] (c.south)--(d.north); \draw[->] (c.south)--(e.north); \draw[->] (c.south)--(f.north); \draw[->] (c.south)--(g.north);
+\end{tikzpicture}
+\caption{Rol bazlı model seçimi ve ortak sağlayıcı adaptörü (yazarın çizimi).}
+\label{fig:ch7-models}
+\end{figure}
+
+Ortak model oluşturma katmanı, sağlayıcı tanımlarından ve çalışma zamanı seçeneklerinden yararlanarak çağrı yapılmasını sağlar. İncelenen sağlayıcı kayıtlarında Ollama, OpenAI, Google ve OpenRouter seçenekleri bulunmaktadır. Bu liste bütün modellerin test edildiği veya bütün sağlayıcı özelliklerinin eşdeğer olduğu anlamına gelmemektedir.
+
+Model yetenekleri açısından yapılandırılmış çıktı yöntemleri, sıcaklık ayarı, çıktı belirteci sınırları ve zaman aşımı gibi özelliklerin sağlayıcıya veya modele göre değişebildiği dikkate alınmaktadır. Desteklenen yerel sağlayıcıda düşünme seçeneği ayrı bir model özelliği olarak yapılandırılabilir. Thinking, Router ve Planner rollerine ek bağımsız grafik düğümü değildir; tüm sağlayıcılar tarafından aynı biçimde desteklenen bir parametre olarak da sunulmamaktadır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Model rolleri ve yapılandırma ayrımının gerekçeleri}
+\label{tab:ch7-roles}
+\begin{tabular}{L{0.18\textwidth}L{0.36\textwidth}L{0.35\textwidth}}
+\toprule
+\textbf{Rol} & \textbf{Sorumluluk} & \textbf{Seçim ölçütü önerisi}\\
+\midrule
+Router & İlk karar ve işlem yolunun belirlenmesi. & Karar kalitesi, gecikme ve maliyet.\\
+Planner & Sonraki planlama, eksiklik tespiti ve alternatif seçim. & Karmaşık istekler ve çıktı şemasına uyum.\\
+Answer & İzinli kanıtlara göre cevap hazırlanması. & Kanıta bağlılık, dil kalitesi ve kapsam.\\
+RAG & Desteklenen belge ve RAG görevleri için ayrı model ayarı. & Belge türüne ve göreve uygun yetenek.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:ch7-roles}'deki ölçütler değerlendirme için önerilmektedir; belirli bir sağlayıcının diğerinden üstün olduğu gösterilmemiştir. Model bağımsızlığı bir arayüz ve yapılandırma özelliğidir. Model değişiminin cevap kalitesi, araç seçimi veya veri koruma bakımından etkisiz olduğu anlamına gelmez. Bir sağlayıcıya veri gönderilmesi, modelin teknik olarak kullanılabilir olmasının yanında gizlilik politikasına da uygun olmalıdır.
+
+\subsection{Yönetim Arayüzünden Dinamik Model Yapılandırması}
+
+Geliştirilen yönetim arayüzünde sağlayıcıların ve rollerin ayrı biçimde yapılandırılabilmesi, her model değişikliğinde kaynak kodun düzenlenmesi ihtiyacını azaltmak üzere tasarlanmıştır. İncelenen arayüzde kayıtlı sağlayıcılar ve modeller, kullanılabilirlik bilgisi ve rol bazlı model seçimleri bulunmaktadır. Yönetim işlevleri yetkili kullanıcılarla sınırlıdır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},field/.style={draw,rounded corners=2pt,text width=9.5cm,minimum height=.8cm,align=left,fill=white,inner sep=5pt}]
+\draw[rounded corners=5pt,fill=gray!5] (-5.65,-6.1) rectangle (5.65,.65);
+\fill[blue!12,rounded corners=3pt] (-5.45,-.45) rectangle (5.45,.45);
+\node[font=\bfseries,anchor=west] at (-5.15,0) {Model ve sağlayıcı yönetimi};
+\node[field] at (0,-1.10) {Router: sağlayıcı ve model seçimi};
+\node[field] at (0,-2.10) {Planner: sağlayıcı ve model seçimi};
+\node[field] at (0,-3.10) {Answer: sağlayıcı ve model seçimi};
+\node[field] at (0,-4.10) {RAG: ayrı model yapılandırması};
+\node[draw,rounded corners=2pt,fill=blue!10,minimum height=.7cm,text width=4cm,align=center] at (-2.7,-5.30) {Model kullanılabilirliği};
+\node[draw,rounded corners=2pt,fill=green!10,minimum height=.7cm,text width=4cm,align=center] at (2.7,-5.30) {Kullanım ve test bilgileri};
+\end{tikzpicture}
+\caption{Rol bazlı model yönetimi arayüzünün anonim temsili (yazarın çizimi; gerçek ekran görüntüsü değildir).}
+\label{fig:ch7-management}
+\end{figure}
+
+Şekil~\ref{fig:ch7-management}, gerçek yönetim ekranındaki işlevleri sadeleştirerek gösterir. Her rol için sağlayıcı ve model seçimi farklı kombinasyonların denenmesine imkân verir. Seçilen modelin gerekli işlevleri desteklemesi ve geçerli kimlik bilgileriyle kullanılabilir olması gerekir. Arayüzdeki model seçimi, kurumsal gizlilik politikalarını veya araç yetkilerini aşmak için kullanılmamalıdır.
+
+Bu yaklaşımın araştırmaya katkısı, aynı ajan grafiğinin değişen model seçenekleriyle değerlendirilmesine imkân vermesidir. Örneğin düşük maliyetli bir yönlendirme modeli ile daha güçlü bir planlama modeli birlikte denenebilir. Ancak böyle bir kombinasyonun gerçekten maliyet avantajı veya daha iyi doğruluk sağlayıp sağlamadığı yalnızca ölçümle belirlenebilir. Karşılaştırmalı ölçümle doğrulanmamış model kombinasyonlarının optimal olduğu ileri sürülmemektedir.
+
+\subsection{Konuşma Bağlamı, Bellek ve İstek Kapsamı}
+
+Kurumsal asistanlarda ardışık sorular sıklıkla önceki istekle ilişkili bilgi içerir. Kullanıcı bir dönem için gruplara göre sıralama istedikten sonra yalnızca önceki ay ile karşılaştırılmasını isteyebilir. Bu durumda ilgili ölçüt, grup düzeyi ve bağlamın belirlenmesi gerekir. Ancak önceki istekte kullanılan bütün kısıtların her yeni soruya otomatik olarak aktarılması da yanlış olabilir.
+
+İncelenen planlama bileşeninde konuşma geçmişi, bellek öğeleri, önceki yapılandırılmış seçim ve kaynak referansları kullanılabilmektedir. Planın kapsam çözümleme alanları, mevcut isteğin yeni bir kapsam oluşturduğunu, önceki kapsamı devraldığını veya belirli bir boyutu değiştirdiğini ifade etmeye yöneliktir. Böylelikle takip sorularıyla bağımsız yeni soruların ayırt edilmesi amaçlanmıştır.
+
+Anonim bir senaryoda ilk soru, Kasım ayında toplam süreye göre ilk on grubun gösterilmesi olsun. İkinci soru Ekim ayı ile karşılaştırma istiyorsa dönem boyutu değişebilir veya genişleyebilir; ölçüt ve grup anlamı korunması gereken bağlamsal öğelerdir. Ancak iki ayın aynı on grup üzerinden mi, yoksa her ayın kendi ilk on grubu üzerinden mi karşılaştırılacağı belirsizse açıklama gerekebilir. Bu örnek, kapsam çözümlemesinin neden gerekli olduğunu göstermek içindir.
+
+Önceden elde edilen kanıtların yeniden kullanılması halinde kaynakların güncelliği, kullanıcının yetkisi ve yeni isteğin kapsamıyla ilişkisi değerlendirilmelidir. Bellekte bulunan bir bilgi sürekli geçerli veya mevcut istekte kullanılabilir kabul edilmemelidir. Mimari bütün takip sorularında kapsamın doğru devralındığını garanti etmemektedir.
+
+\subsection{Yürütme İzlenebilirliği, Sınırlar ve Kaynak Kullanımı}
+
+Yalnızca nihai cevabın kaydedilmesi hata analizi için yeterli olmayabilir. Bir cevabın oluşmamasının nedeni kaynağın bulunmaması, yanlış araç seçimi, model sağlayıcısı hatası, geçersiz parametre veya çalışma bütçesinin tükenmesi olabilir. Bu durumların ayrıştırılması sistemin iyileştirilmesine yardımcı olur.
+
+İncelenen grafik ve planlama bileşenleri istek kimliği, seçilen işlem, araç çağrısı, grafik geçişi, planlama ve yürütme sayıları ile model çağrısı bilgileri gibi tanısal olaylar üretmektedir. Model kullanım kayıtları rol ve kullanım bilgisi ile ilişkilendirilebilir. Sağlayıcı gerekli ölçümleri veriyorsa belirteç kullanımı ve gecikme değerlendirilebilir. Kayıtların hassas bilgi içermemesi için gizlilik politikaları ayrıca geçerlidir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{İncelenen ajan grafiğinde tanımlı yürütme üst sınırları}
+\label{tab:ch7-budgets}
+\begin{tabular}{L{0.42\textwidth}rL{0.37\textwidth}}
+\toprule
+\textbf{Sınır} & \textbf{Değer} & \textbf{Amaç}\\
+\midrule
+Planlama yinelemeleri & 5 & Tekrarlanan karar aşamalarının sınırlandırılması.\\
+Araç yürütmeleri & 5 & Bir istek içindeki araç çalıştırma sayısının kontrolü.\\
+Model çağrısı bütçesi & 16 & Grafik düzeyinde model çağrılarının sınırlandırılması.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:ch7-budgets}'deki sayılar incelenen kaynak sürümünde tanımlanan üst sınırlardır. Bunlar ortalama değerler veya deneysel olarak optimal olduğu kanıtlanmış ayarlar değildir. Grafik geçişlerinde cevap aşaması için çağrı kapasitesi bırakılması gibi ek kontroller bulunmaktadır. İç içe araç işlemlerinin ve sağlayıcının gerçek kullanımının ayrıca izlenmesi gerekir; grafik düzeyindeki sınırın her altyapı çağrısını eksiksiz saydığı varsayılmamaktadır.
+
+Yürütme izleri modelin özel içsel düşünce süreçlerine erişildiği anlamına gelmez. İzlenebilirlik, dışarıdan gözlemlenebilen karar yapıları, araç seçimi, çalışma durumu, kaynak referansları ve ölçüm bilgileriyle ilişkilidir. Cevabın hangi kanıta dayandığının değerlendirilmesinde bu kayıtlar modelin ürettiği açıklamadan ayrı önem taşır.
+
+\subsection{Kurumsal Denemeler, Karşılaşılan Sorunlar ve Sınırlılıklar}
+
+Kurumsal denemelerde farklı belge ve veri türlerinin tek bir konuşma arayüzü üzerinden sorgulanması hedeflenmiştir. Araştırmacının gözlemlerine göre bazı isteklerde doğru araç üzerinden beklenen bilgiye ulaşılmış, bazı durumlarda planlayıcının gerekli aracı seçmemesi, sonucu eksik değerlendirmesi veya ek planlama gerektirmesi gibi sorunlar ortaya çıkmıştır. Ayrıca farklı modellerin aynı görevde aynı kalitede sonuç vermediği gözlemlenmiştir. Bu gözlemler bağımsız karşılaştırmalı veri kümesi ve ölçüm kayıtları olmadan nicel başarı veya üstünlük iddiasına dönüştürülemez.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Ajan orkestrasyonunda karşılaşılan sorunlar ve geliştirilen yaklaşım}
+\label{tab:ch7-challenges}
+\begin{tabular}{L{0.32\textwidth}L{0.57\textwidth}}
+\toprule
+\textbf{Sorun} & \textbf{Yaklaşım ve değerlendirme ihtiyacı}\\
+\midrule
+Yanlış kaynak veya araç seçimi & Rol bazlı planlama ve yeniden değerlendirme; seçim doğruluğu ölçülmelidir.\\
+Geçersiz karar yapısı & Yapılandırılmış çıktı doğrulaması; doğru biçim anlam doğruluğunu garanti etmez.\\
+Eksik araç sonucu & Kanıt değerlendirmesi ve gerekirse yeniden planlama.\\
+Yüksek maliyet ve gecikme & Rol bazlı model seçimi ve sınırlı yürütme; nicel karşılaştırma gereklidir.\\
+Takip sorusunda kapsam kaybı & Konuşma bağlamı, kapsam çözümleme ve açıklama isteme.\\
+Model veya sağlayıcı uyumsuzluğu & Ortak model adaptörü ve yetenek denetimi; uyumluluk ayrı test edilmelidir.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ajan orkestrasyonunun değerlendirilmesi için kontrollü soru kümesi, beklenen kaynak ve araç seçimleriyle birlikte hazırlanmalıdır. Belge soruları, yapılandırılmış analitik sorular, birden fazla kaynak gerektiren istekler, genel konuşmalar ve belirsiz takip soruları ayrı gruplarda değerlendirilebilir. Her istekte doğru kaynak seçimi, elde edilen kanıt kapsamı, tamamlanma durumu, çağrı sayısı, gecikme ve varsa kullanım maliyeti kaydedilebilir. Yetkisiz kaynaklara yönelik örnekler güvenlik sınırları açısından ayrıca ele alınmalıdır.
+
+Bu bölüm kaynak kod incelemesiyle desteklenmektedir; uygulama testleri bu yazım aşamasında yeniden çalıştırılmamıştır. Gerçek kurum verisi, başarı yüzdeleri veya ölçülmemiş maliyet değerleri sunulmamaktadır. Farklı model kombinasyonlarının tek model kullanan bir referans düzeniyle karşılaştırılması Bölüm~13 için önerilen değerlendirme yöntemlerinden biridir.
+
+Temel mühendislik katkısı RAG, semantik analitik ve dış araçların ortak, durum tabanlı ve model yapılandırmasından ayrılmış bir yürütme mimarisi altında birleştirilmesidir. Bununla birlikte doğru aracın seçilmiş olması, dönen kanıtların birbiriyle uyumlu ve yeterli olduğu anlamına gelmez. Bir sonraki bölümde farklı kaynaklardan elde edilen kanıtların değerlendirilmesi, kapsamlarının korunması ve birlikte işlenmesi açıklanacaktır.
