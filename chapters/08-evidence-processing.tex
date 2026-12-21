@@ -1,2 +1,275 @@
 \section{Çok Kaynaklı Kanıt İşleme}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:multi-evidence}
+
+Önceki bölümlerde geliştirilen RAG, yapılandırılmış veri analitiği, MCP ve araç çağırma bileşenlerinin ortak bir ajan mimarisinde kullanılması açıklanmıştır. Kurumsal uygulama denemelerinde ortaya çıkan önemli bir bulgu, doğru kaynağa erişmenin ve geçerli bir sorguyu başarıyla yürütmenin tek başına doğru ve eksiksiz cevap üretmek için yeterli olmamasıdır. Elde edilen verinin cevap üretiminde nasıl temsil edildiği, hangi kapsamı kapsadığı, başka sonuçlarla birleştirilip birleştirilemeyeceği ve hesaplamaların nasıl gerçekleştirildiği ayrıca önem taşımaktadır.
+
+Bu nedenle araştırma kapsamında, bilgi edinme ile cevap oluşturma arasına kanıt işleme (\textit{evidence processing}) sorumluluğu eklenmiştir. Bu bölümde söz konusu tasarımın gerekçeleri, uygulamada karşılaşılan sorunlar, geliştirilen programatik çözümler ve henüz bütünleşmesi tamamlanmamış işlemler ele alınmaktadır. Uygulama ayrıntıları kaynak kodun statik incelemesine, kurumsal sorunlara ilişkin açıklamalar ise araştırmacının nitel geliştirme gözlemlerine dayanmaktadır. Kuruma özgü içerik ve gerçek veri kayıtları yayımlanmamakta; sayısal örnekler, aksi belirtilmedikçe, yalnızca açıklama amacıyla oluşturulmaktadır. Kanıt işleme bileşeninin bulunması, bütün çok kaynaklı soruların hatasız şekilde çözüldüğü anlamına gelmez.
+
+\subsection{Kanıt İşleme Katmanına Geçişin Gerekçesi}
+
+Araştırmanın ilk aşamalarında elde edilen bilgi doğrudan dil modeline bağlam olarak verilerek bir cevap üretilmekteydi. Dokümanlardaki ilgili açıklamaların özetlenmesi için bu yöntem uygun olabilir. Ancak yapılandırılmış sonuçların artmasıyla birlikte farklı bir problem ortaya çıkmıştır: bir veri kaynağı doğru sonucu döndürse bile model, cevap üretirken bütün satırları aktarmayabilir, bazı değerleri yeniden hesaplayabilir, farklı sonuçları birbirine karıştırabilir veya kaynakta bulunmayan değerler üretebilir.
+
+Kurumsal analitik denemelerinde araştırmacının gözlemlerine göre, örneğin kullanıcı tarafından istenen çok satırlı sıralama sonuçlarının tamamı sorgudan elde edilebildiği halde cevap içerisinde yalnızca bir kısmı gösterilebilmekteydi. Dolayısıyla problem yalnızca SQL üretiminde veya veri tabanındaki kayıtlarda değil, SQL sonucunun kullanıcı cevabına dönüştürülmesi aşamasında da bulunmaktaydı. Bu sorun, veri kaynağına başarıyla erişilmesi ile kullanıcının bütün isteğinin karşılanmasının birbirinden ayrı değerlendirilmesini gerektirmiştir.
+
+Çoklu bilgi kaynağı kullanımı da aynı gerekçeyi güçlendirmiştir. Bir doküman bir kuralı açıklayabilir, SQL aracı aynı kurala ilişkin operasyonel ölçütleri döndürebilir, bir dış servis ise farklı bir zaman aralığındaki güncel kayıtları sağlayabilir. Bu bilgilerin yalnızca aynı model istemine eklenmesi, kapsamlarının ve anlamlarının uyumlu olduğu anlamına gelmez. MultiModalQA çalışması, metin, tablo ve görsel gibi farklı bilgi türlerinden ortak çıkarım gerektiren soruların araştırılmasına örnek teşkil etmektedir (Talmor ve diğerleri, 2021). Buradaki uygulama ise farklı bilgi türlerine ek olarak operasyonel kayıtların yetkisini, eksiksizliğini, kaynak kökenini ve aritmetik olarak birleştirilebilirliğini dikkate almaktadır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=4.4cm,minimum height=.8cm,fill=gray!7}]
+\node[box,fill=blue!8] (a) at (-3.1,0) {İlk cevap oluşturma yolu};
+\node[box,fill=blue!8] (b) at (3.1,0) {Kanıt işleme yaklaşımı};
+\node[box] (c) at (-3.1,-1.4) {Araçtan yapılandırılmış sonuç};
+\node[box] (d) at (3.1,-1.4) {Araçtan yapılandırılmış sonuç};
+\node[box] (e) at (-3.1,-2.8) {Dil modeliyle metin üretimi};
+\node[box,fill=yellow!14] (f) at (3.1,-2.8) {Yetki, kapsam ve sonuç denetimi};
+\node[box,fill=red!8] (g) at (-3.1,-4.2) {Satır kaybı veya yanlış değer riski};
+\node[box,fill=green!10] (h) at (3.1,-4.2) {Uygun durumda deterministik sunum};
+\node[box] (i) at (-3.1,-5.65) {Kullanıcı cevabı};
+\node[box] (j) at (3.1,-5.65) {Cevap veya eksiklik bildirimi};
+\draw[->] (a)--(c); \draw[->] (b)--(d);
+\draw[->] (c)--(e); \draw[->] (d)--(f);
+\draw[->] (e)--(g); \draw[->] (f)--(h);
+\draw[->] (g)--(i); \draw[->] (h)--(j);
+\end{tikzpicture}
+\caption{Doğrudan model cevabı ile kanıt işleme destekli sunumun kavramsal karşılaştırması (yazarın çizimi).}
+\label{fig:ch8-before-after}
+\end{figure}
+
+Şekil~\ref{fig:ch8-before-after}, iki yaklaşım arasındaki sorumluluk farkını göstermektedir. Bu değişiklik modelin bütün cevap üretiminden çıkarılması anlamına gelmez. Model doğal dilde açıklama ve bağlama dayalı yorum görevlerini sürdürebilir; ancak deterministik bir işlemle sunulabilen sayısal değerler ve kayıtlar için modelin bunları yeniden üretmesi zorunlu tutulmaz.
+
+\subsection{Kanıtın Temsili ve Çok Kaynaklı Mimari}
+
+Bu çalışmada kanıt, tek başına bir metin parçası olarak değil, kullanıcı isteğini desteklemek için elde edilen ve kaynağı belirlenebilen bilgi olarak ele alınır. Kanıtın bir belge parçası, yapılandırılmış satır kümesi, araç sonucu veya doğrulanmış bir hesaplama olması mümkündür. Bu türlerin tamamı aynı yapıda değildir. Bu nedenle ortak ajan akışı içinde kullanılmalarına rağmen kaynak türlerinin gerektirdiği denetimler ayrı tutulmalıdır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Kanıt türleri ve değerlendirmede önemli özellikleri}
+\label{tab:ch8-types}
+\begin{tabular}{L{0.23\textwidth}L{0.31\textwidth}L{0.35\textwidth}}
+\toprule
+\textbf{Kaynak} & \textbf{Kanıt biçimi} & \textbf{Denetim ihtiyacı}\\
+\midrule
+Belge RAG & Metin parçası, kaynak ve sayfa bilgisi & İlgili belgenin, içeriğin ve izinli kapsamın doğrulanması.\\
+Excel ve CSV & Hücreler ve yapılandırılmış kayıtlar & Alan anlamı, satır kapsamı ve veri tipi.\\
+Semantik SQL & Sütunlar, satırlar ve yürütme bilgisi & Ölçüt, filtre, sonuç sınırı ve kaynak kökeni.\\
+HTTP ve MCP & Servisin döndürdüğü araç sonucu & Hizmet sözleşmesi, yetki ve dönen kapsam.\\
+Yerel hesaplama & Türetilmiş ölçüt veya sıralama & Girdilerin eksiksizliği, uygunluğu ve hesaplama koşulları.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=2.65cm,minimum height=1cm,fill=gray!7},wide/.style={box,text width=10.7cm}]
+\node[box] (a) at (-4.5,0) {Belge\\RAG};
+\node[box] (b) at (-1.5,0) {Excel\\tablo};
+\node[box] (c) at (1.5,0) {Semantik\\SQL};
+\node[box] (d) at (4.5,0) {HTTP\\MCP};
+\node[wide,fill=blue!8] (e) at (0,-1.7) {Araç sonuçlarını kaynak sınırlarıyla birlikte topla};
+\node[wide,fill=yellow!14] (f) at (0,-3.0) {Yetki, kapsam, eksiksizlik ve uygun işlemi değerlendir};
+\node[box,fill=green!10,text width=4.1cm] (g) at (-3,-4.65) {Uygun kanıtta yerel\\hesaplama ve sunum};
+\node[box,text width=4.1cm] (h) at (3,-4.65) {Korunan kanıtla\\model açıklaması};
+\node[wide,fill=blue!8] (i) at (0,-6.3) {Kullanıcı cevabı, kaynaklar ve varsa eksiklik bilgisi};
+\draw[->] (a.south)--(e.north); \draw[->] (b.south)--(e.north);
+\draw[->] (c.south)--(e.north); \draw[->] (d.south)--(e.north);
+\draw[->,thick] (e)--(f);
+\draw[->] (f.south)--(g.north); \draw[->] (f.south)--(h.north);
+\draw[->] (g.south)--(i.north); \draw[->] (h.south)--(i.north);
+\end{tikzpicture}
+\caption{Çok kaynaklı kanıt işleme için kavramsal mimari (yazarın çizimi). Kaynaklar arası genel otomatik birleştirme tamamlanmış bir özellik olarak gösterilmemektedir.}
+\label{fig:ch8-architecture}
+\end{figure}
+
+Şekil~\ref{fig:ch8-architecture}'deki mimari, farklı kaynakların ortak yürütme sürecine dahil edilmesini ifade eder. Bununla birlikte tüm kanıtların aynı biçimde birleştirilebildiği veya bütün belge ve yapılandırılmış veri kombinasyonlarında ortak bir hesaplama yapıldığı ileri sürülmemektedir. İncelenen sürümde deterministik satır sunumu ve kaynaklar arası toplama için kapsamları farklı, daha dar bileşenler bulunmaktadır.
+
+\subsection{Yürütme Kökeni ve İzlenebilirlik (Provenance)}
+
+Bir değerin kaynağını belirtmek için yalnızca değer veya sütun adının saklanması yeterli değildir. Aynı alan adı farklı sorgular ve farklı veri kümeleri tarafından kullanılabilir. W3C'nin PROV doküman ailesi, verinin ortaya çıkmasında rol oynayan varlıklar ve faaliyetler hakkında bilgi tutulmasını veri kökeni ve izlenebilirlik bağlamında tanımlamaktadır (Groth ve Moreau, 2013). Bu araştırma söz konusu standardı tam olarak uyguladığı iddiasında değildir; kaynak kökeninin izlenmesi ilkesinden yararlanan, uygulamaya özgü bir yürütme kaydı geliştirilmiştir.
+
+SQL yürütme bileşeninde her tamamlanan işlem için yürütme kimliği, işlem zamanı, sorgu ve parametrelerin anahtarlı parmak izi, sonuç satır sayısı, uygulanan sınır ve sorgu yapısına ilişkin göstergeler üretilebilmektedir. Sorgu yapısına ilişkin bilgiler arasında gruplama, sıralama ve sayfalama ofsetinin varlığı gibi özellikler bulunmaktadır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{SQL yürütme kökeni bilgilerinin kullanım amaçları}
+\label{tab:ch8-provenance}
+\begin{tabular}{L{0.34\textwidth}L{0.56\textwidth}}
+\toprule
+\textbf{Bilgi} & \textbf{Amaç}\\
+\midrule
+Yürütme kimliği ve zamanı & Sonucun hangi tamamlanmış işlemden geldiğini ayırt etmek.\\
+Sorgu parmak izi & Sorgu ve parametre birleşimini uygulama içinde tanımlamak; tekrarları fark etmeye yardımcı olmak.\\
+Sonuç satır sayısı ve sınır & Çıktının mevcut kapsamını incelemek.\\
+Sorgu yapısı & Gruplama, sıralama ve ofset gibi özellikleri belirlemek.\\
+Anlık görüntü parmak izi & Uygun durumlarda veritabanı anlık görüntüsüne ilişkin tanısal bilgi.\\
+Kapsam doğrulaması & Yürütme olgusunun semantik doğruluğa eşdeğer olmadığını belirtmek.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+İncelenen uygulamada parmak izleri süreç içi anahtarlı özetleme ile üretilir. Dolayısıyla süreç yeniden başlatıldığında parmak izlerinin kalıcı bir veri kimliği gibi karşılaştırılması uygun değildir. Veritabanı anlık görüntüsüne ilişkin parmak izi de bütün kaynakların değişmez bir veri sürümünü temsil ettiğini ispatlamaz. Özellikle sorgunun çalıştırılmış olması, kullanıcı isteğinin istediği ölçüt ve filtrelerin doğru olduğu anlamına gelmez. Bu ayrımların korunması, yürütme izinin yanlış biçimde doğruluk kanıtı olarak yorumlanmaması açısından önemlidir.
+
+\subsection{Deterministik Kanıt İşleme ve Hesaplama Motoru}
+
+Yapılandırılmış verinin doğrudan dil modeline gönderilerek aritmetik işlemlerin cevap sırasında yapılması, gereksiz model yüküne ve hesaplama hatalarına neden olabilir. Bu sebeple araştırma sisteminde satır temelli bir yerel kanıt işleme bileşeni geliştirilmiştir. Bu bileşen uygun girdiler üzerinde toplam, ortalama, minimum, maksimum, kayıt sayısı, farklı değer sayısı, sıralama, filtreleme, fark ve yüzde değişim gibi işlemleri gerçekleştirebilir.
+
+Modelin sorumluluğu hangi hesaplama gerektiğini belirlemek olabilir. Hesaplamanın kendisi ise uygun alanlar ve yetkili veriler üzerinde programatik olarak yürütülür. Yerel hesaplama bileşeninin girişinde verinin eksiksizliği bilgisi bulunmaktadır. Eksik veri üzerinden bütün veri kümesine ait kesin bir toplam veya sıralama hesaplanması reddedilebilir. Eksik değer, geçersiz sayı, sıfır başlangıç değeri ve desteklenen sayısal aralığın dışına çıkılması da ayrı hata durumlarıdır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Yerel kanıt işleme motorunda desteklenen işlem örnekleri}
+\label{tab:ch8-operations}
+\begin{tabular}{L{0.31\textwidth}L{0.59\textwidth}}
+\toprule
+\textbf{İşlem grubu} & \textbf{Örnek kullanım ve koşul}\\
+\midrule
+Toplam ve ortalama & İzinli, eksiksiz satırlardaki uyumlu sayısal ölçütler.\\
+Sayma ve farklı değer sayma & Kayıt sayısı veya geçerli benzersiz değerlerin sayısı.\\
+Sıralama ve ilk N & Belirlenen sayısal ölçüte göre uygun kayıtların seçimi.\\
+Filtreleme & Karşılaştırma işleci ve geçerli eşik üzerinden kayıtların seçimi.\\
+Gruplama & Ortak boyut altında toplamsal ölçütün hesaplanması.\\
+Fark ve yüzde değişim & Aynı satırdaki uygun dönem alanlarının karşılaştırılması; sıfır başlangıç değerinin denetimi.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+İki dönem için temsili olarak $A=1200$ ve $B=1500$ değerleri kullanıldığında mutlak fark $\Delta=B-A=300$ ve başlangıç değerine göre oransal değişim $100\Delta/A=25$ olur. Bu değerler gerçek kurum verisi veya deneysel sonuç değildir. Yüzde değişim yalnızca $A\neq 0$ iken bu formülle tanımlıdır. Ayrıca ölçütlerin aynı birimde olması, dönemlerin ve popülasyonların anlamlı biçimde karşılaştırılabilmesi gerekir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[->] (0,0)--(9,0);
+\draw[->] (0,0)--(0,4.3) node[above] {Temsili ölçüt};
+\foreach \v in {0,500,1000,1500}{
+ \pgfmathsetmacro{\y}{\v/400}
+ \draw (-.1,\y)--(.1,\y) node[left=4pt] {\v};
+ \draw[gray!25] (.15,\y)--(8.5,\y);
+}
+\fill[blue!45] (1.7,0) rectangle (3.5,3);
+\fill[green!45!black] (5,0) rectangle (6.8,3.75);
+\node at (2.6,-.38) {Dönem A};
+\node at (5.9,-.38) {Dönem B};
+\node[above] at (2.6,3) {1200};
+\node[above] at (5.9,3.75) {1500};
+\draw[<->,thick] (7.5,3)--node[right,font=\scriptsize]{300}(7.5,3.75);
+\end{tikzpicture}
+\caption{Yerel dönem karşılaştırmasının sentetik örneği: fark 300, göreli değişim yüzde 25 (gerçek deney verisi değildir).}
+\label{fig:ch8-comparison}
+\end{figure}
+
+İncelenen hesaplama bileşeninde toplama işlemlerinde ikili kayan nokta toplamasından kaynaklanan birikim hatasını azaltmaya yönelik ondalık temsil üzerinden ara işlem yapılmaktadır. Sonucun yine sınırlı bir JavaScript sayısı olarak döndürülmesi nedeniyle bunun sınırsız hassasiyetli bir hesaplama kütüphanesi olduğu ileri sürülmemektedir. Sonuçların sayısal sınırları ve veri türleri ayrıca kontrol edilir. Bu yaklaşımın model çağrısı ihtiyacını azaltabileceği öngörülmektedir; gerçek maliyet kazanımı için eşleştirilmiş deneyler gereklidir.
+
+\subsection{Kanıt Uyumluluğu ve Çift Sayımın Engellenmesi}
+
+Birden fazla kaynaktan veya sorgudan gelen aynı biçimli iki tablo, kendiliğinden birleştirilebilir değildir. Örneğin iki sonuç kümesinde kırkar kayıt bulunması, birleşimlerinin seksen farklı kaydı temsil ettiğini kanıtlamaz. Aynı varlıklar iki dönemde yer alabilir, satırların bazıları örtüşebilir veya tablolar farklı ölçütleri ifade edebilir. Bir toplamın iki kez hesaplanması bu nedenle yanlış analitik sonuca neden olabilir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,text width=4.8cm,align=center,minimum height=.9cm,fill=gray!7}]
+\node[box] (a) at (-3,0) {Kanıt A\\40 kayıt};
+\node[box] (b) at (3,0) {Kanıt B\\40 kayıt};
+\node[box,fill=red!8,text width=10cm] (c) at (0,-1.5) {80 benzersiz kayıt olduğu sonucuna doğrudan varılamaz};
+\node[box,fill=yellow!14,text width=10cm] (d) at (0,-3.0) {Ölçüt, veri kapsamı, ayrıntı düzeyi, bölümleme ve yetki kontrolü};
+\node[box,fill=green!10] (e) at (-3,-4.65) {Koşullar doğrulanırsa\\izinli birleştirme};
+\node[box,fill=red!8] (f) at (3,-4.65) {Doğrulanmazsa\\ayrı sunum veya ret};
+\draw[->] (a.south)--(c.north); \draw[->] (b.south)--(c.north);
+\draw[->] (c)--(d); \draw[->] (d.south)--(e.north); \draw[->] (d.south)--(f.north);
+\end{tikzpicture}
+\caption{Sonuç kümelerinin uyumluluk kanıtı olmadan birleştirilmesinin riskleri (temsili örnek).}
+\label{fig:ch8-overlap}
+\end{figure}
+
+Bu probleme yönelik olarak kaynaklar arası doğrulanmış bölüm toplulaştırması için ayrı bir yazılım bileşeni bulunmaktadır. Bileşen, yalnızca güvenilir bir sunucu tarafı doğrulayıcısından gelip yetkili olduğu kontrol edilen, eksiksiz ve toplamsal bölümleri kabul etmek üzere tasarlanmıştır. Popülasyon, veri anlık görüntüsü, ölçüt, ayrıntı düzeyi ve bölümleme boyutlarının uyumluluğu aranır. Aynı yürütmenin tekrar kullanılması veya bölümleme değerlerinin örtüşmesi halinde toplama reddedilir. Kullanıcı veya model tarafından önerilen benzer sütun adları bu koşulları ispatlamak için yeterli değildir.
+
+Önemli bir sınırlama, bu bileşenin mevcut kaynak incelemesinde üretim cevap yoluyla bütünleştiğinin doğrulanmamış olmasıdır. Kod aramasında bileşenin tanımı ve birim testindeki kullanımı görülmüş, ana cevap sağlayıcıda çağrısı bulunmamıştır. Bu nedenle genel kaynaklar arası toplama tamamlanmış ve kurumsal olarak doğrulanmış bir özellik şeklinde sunulmamaktadır. Güvenilir bölüm kanıtlarının üretilmesi, ana yürütme akışına bağlanması ve erişim politikasının türetilmiş değerlere uygulanması sonraki geliştirme ve entegrasyon çalışmalarını gerektirmektedir.
+
+Buna karşılık birden fazla uygun SQL sonucunun birbirinden ayrı tablolar olarak sunulmasına yönelik bir özellik cevap sağlayıcıya bağlanmıştır. Aynı sütunların varlığını ortak veri kümesinin kanıtı saymak yerine her sonucun sınırı korunur. Bu özellik aritmetik birleştirme veya bütün kaynakların semantik olarak eşleştirilmesi ile karıştırılmamalıdır.
+
+\subsection{Satır Kayıplarının ve Eksik Cevapların Denetlenmesi}
+
+Kurumsal denemelerde gözlemlenen satır kaybının önlenmesi için iki farklı yaklaşım geliştirilmiştir. İlk yaklaşım, kaynakta mevcut ve yetkili olduğu doğrulanabilen yapılandırılmış sonuçların deterministik biçimde sunulmasıdır. İkinci yaklaşım ise model aracılığıyla cevap üretildiğinde, gerekli satır ve sütunlara ait bağlama işaretlerinin cevapta gerçekten bulunup bulunmadığının kontrol edilmesidir.
+
+İncelenen uygulamada tamamı istenen satırların sunulmasına ilişkin bir plan kararı bulunur. Uygun SQL sonucu için yürütmenin tamamlanmış olması, seçilen alanların geçerliliği, yetkili kapsam ve sonuç bütünlüğü gibi koşullar denetlenir. Birden fazla SQL sonucu için ayrı ayrı tablo oluşturabilen bileşen, aynı kullanıcı kapsamına ait olmayan, eksik veya yinelenen yürütme parmak izi taşıyan sonuçları reddedebilir. Böylece aynı sonuç kümesinin gereksiz biçimde tekrar sunulmasının önlenmesi amaçlanır.
+
+Model tabanlı cevap yolunda gerekli satırların ilgili alanlarının aynı satırda temsil edilip edilmediğini denetleyen bir yardımcı işlev bulunmaktadır. Bu kontrol, modelin bildirdiği satır sayısına güvenmek yerine cevapta kullanılan mevcut hücre bağlarını incelemektedir. Ancak bu işaretlerin bulunması, bütün doğal dil açıklamasının kesinlikle doğru olduğu anlamına gelmez.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Kanıt bütünlüğü ve cevap durumu arasındaki kavramsal ilişki}
+\label{tab:ch8-completeness}
+\begin{tabular}{L{0.26\textwidth}L{0.64\textwidth}}
+\toprule
+\textbf{Durum} & \textbf{Beklenen davranış}\\
+\midrule
+Yeterli kanıt & Talebe uygun ve geçerli sonuçlar üzerinden cevap oluşturulur.\\
+Kısmi kanıt & Mevcut bilgi ile eksik kalan kapsam ayrılır; gerekirse yeniden planlama yapılır.\\
+Yetersiz kanıt & Eksik kapsam gizlenmez; doğrulanamayan tam cevap sunulmaz.\\
+İzin verilmeyen kanıt & Yetkilendirme veya gizlilik koşulu sağlanmadığında bilgi kullanılmaz.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Orijinal Sonuç ile Model Açıklamasının Ayrılması}
+
+Araştırmada elde edilen yapılandırılmış sonuçlar, modelin oluşturduğu açıklamadan farklı bir sorumluluk olarak ele alınmıştır. Örneğin SQL sorgusundan dönen kırk satırlık bir listenin kendisi ile bu listenin genel eğilimini açıklayan metin aynı işlem değildir. Kullanıcının bütün kayıtları görmek istemesi halinde, modelin bu satırları yeniden üretmesi yerine mevcut uygun kayıtların deterministik olarak biçimlendirilmesi tercih edilmiştir.
+
+Bu yaklaşımın yararı, modelin kopyalama hatalarını azaltma ve uygun durumda cevap modeli çağrısını atlama potansiyelidir. Cevap sağlayıcısında, yerel hesaplama veya tablo sonucu uygun koşullarda üretilebildiğinde bu sonuç doğrudan döndürülebilir. Uygun koşullar sağlanmadığında ise kısmi veya yetersiz cevap gibi güvenli seçeneklerin kullanılması önemlidir. Sonucun her zaman grafik veya tablo olarak eksiksiz gösterildiği iddia edilmemektedir.
+
+Kullanıcı arayüzündeki tablo, grafik ve sayfalama gibi sunum ihtiyaçları Bölüm~12 kapsamında incelenecektir. Burada temel ayrım, yetkili sayısal sonucun hesaplanması ile sunum metninin oluşturulmasının eş anlamlı olmadığıdır.
+
+\subsection{Kanıt Gizliliği, Yetki ve Türetilmiş Veriler}
+
+Kanıt işleme yetkili sonuçlarla sınırlı olmalıdır. Yerel hesaplamanın gerçekleştirilebilmesi, her türlü verinin kullanılmasına veya sonuçların dış modelle paylaşılmasına izin verildiği anlamına gelmez. Model bağlamına gönderilecek veri için mevcut gizlilik politikalarının uygulanması gerekir. İncelenen uygulamada cevap sağlayıcı, belge ve araç sonuçlarını gizlilik katmanı üzerinden hazırlayabilmekte, yerel işlemlerin yetkilendirilmesi ve türetilmiş ölçütlerin korunması için ayrı mekanizmalardan yararlanmaktadır.
+
+Maskelenmiş veya eksik değerler doğrulanmış gerçek sayılar gibi kullanılamaz. Örneğin aynı maskeleme biçimine sahip iki kişisel tanımlayıcı aynı kişiyi ifade ediyor kabul edilmemelidir. Yerel hesaplama bileşeninde koruma işaretleri içeren veya eksik bazı alanlar için işlem reddedilebilmektedir. Bununla birlikte toplulaştırılmış bir değerin hassas bilgi içermediği her durumda varsayılamaz. Küçük gruplara ilişkin toplamlar ve başka kaynaklarla eşleştirilebilir sonuçlar yeniden açıklama riskine yol açabilir. Genel gizlilik mimarisi Bölüm~10'da genişletilecektir.
+
+\subsection{Önceki ve Geliştirilen Yaklaşımın Karşılaştırılması}
+
+Araştırmacının karşılaştığı sorunlar ile geliştirilen çözüm yollarının ilişkisi Tablo~\ref{tab:ch8-before-comparison}'da özetlenmektedir. Burada verilen karşılaştırma kontrollü bir performans deneyi değil, uygulama geliştirme sürecinden çıkarılan mühendislik değerlendirmesidir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Karşılaşılan sorunlar, önceki yaklaşım ve kanıt işleme çözümü}
+\label{tab:ch8-before-comparison}
+\begin{tabular}{L{0.22\textwidth}L{0.29\textwidth}L{0.38\textwidth}}
+\toprule
+\textbf{Sorun} & \textbf{Önceki yaklaşımın riski} & \textbf{Geliştirilen çözüm}\\
+\midrule
+Satır kaybı & Modelin uzun listeyi eksik aktarması. & Koşullu deterministik sunum ve satır bağlarının kontrolü.\\
+Hatalı sayısal işlem & Modelin değerleri yeniden hesaplaması. & İzinli girdiler üzerinde yerel hesaplama.\\
+Farklı kapsamlar & Dönem ve ölçütlerin karıştırılması. & Kaynak kökeni, kapsam bilgisi ve uyumluluk şartları.\\
+Çift sayım & Sonuçların doğrudan toplanması. & Ayrı tablo sunumu; doğrulanmış bölüm toplama bileşeni geliştirme aşamasında.\\
+Eksik kanıt & Başarılı çağrının tam cevap sayılması. & Eksiklik değerlendirmesi ve kısmi cevap yolu.\\
+Model kullanımı & Her satırın yeniden metin olarak üretilmesi. & Uygun durumlarda yerel sonuç üretimi; maliyet etkisi ölçülmelidir.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kaynak incelemesinde yerel kanıt işleme, satır bütünlüğü kontrolü, deterministik sonuç sunumu, çoklu tablo sunumu ve yürütme kökeni bileşenleri görülmüştür. Bunların bir kısmına ilişkin test dosyaları da bulunmaktadır. Bu yazım aşamasında testler yeniden çalıştırılmadığından başarılı test sayısı veya hata oranı verilmemektedir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{İncelenen kanıt işleme özelliklerinin geliştirme durumu}
+\label{tab:ch8-status}
+\begin{tabular}{L{0.38\textwidth}L{0.52\textwidth}}
+\toprule
+\textbf{Özellik} & \textbf{Kaynak incelemesine dayalı durum}\\
+\midrule
+Yerel hesaplama ve sonuç işleme & Uygulama bileşenleri mevcut; uygun durumlarda cevap yoluyla ilişkili.\\
+SQL yürütme kökeni & Yürütme sonucunda üretilebilen teknik kayıtlar mevcut.\\
+Satır kapsamı denetimi & Cevap sağlayıcısında koşullu kontrol mevcut.\\
+Birden fazla SQL tablosunun ayrı sunulması & Ana cevap yoluna bağlanmış, koşullu deterministik sunum.\\
+Doğrulanmış bölümler arası toplama & Bileşen ve test tanımları mevcut; ana cevap yoluna entegrasyon doğrulanmamış.\\
+Genel kaynaklar arası otomatik birleştirme & Tamamlanmış özellik olarak gösterilmemektedir; geliştirme ve değerlendirme gerektirir.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Deneysel değerlendirmede aynı giriş soruları ve aynı veri kapsamı için önceki model tabanlı sunum ile kanıt işleme destekli yolun karşılaştırılması önerilmektedir. İstenen ve döndürülen satırların kapsamı, referans hesaplamalara göre sayısal doğruluk, yetkisiz veya tekrarlı kanıtın reddedilmesi, eksik bilgi durumunun doğru bildirilmesi, model çağrısı sayısı ve kullanım maliyeti ayrı ölçütler olarak kaydedilmelidir. Ölçülmemiş iyileşmeler için başarı yüzdesi veya maliyet tasarrufu iddiası verilmemektedir.
+
+Sonuç olarak bu bölümün mühendislik katkısı, bilgi edinme ile sonuç sunumu arasındaki hata kaynaklarının ayrı bir kanıt işleme sorumluluğu altında ele alınmasıdır. Mevcut bileşenler, uygun yapılandırılmış sonuçlarda aritmetik işlemlerin programatik olarak yapılmasını, kaynak sınırlarının korunmasını ve satır kaybının denetlenmesini amaçlamaktadır. Bununla birlikte her eksik kanıtın mevcut verilerle giderilmesi mümkün değildir. Ajanın ne zaman yeni bir kaynak araması, hangi koşullarda yeniden planlama yapması ve ne zaman işlemi sonlandırması gerektiği bir sonraki bölümün konusudur.
