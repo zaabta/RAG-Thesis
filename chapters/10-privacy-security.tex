@@ -1,2 +1,309 @@
 \section{Veri Gizliliği ve Güvenlik Mimarisi}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:privacy-security}
+
+Kurumsal bilgi erişimi uygulamalarında cevap doğruluğu, bilgiye erişim yetkisi ve veri gizliliği birlikte ele alınmalıdır. Bir veri tabanı sorgusunun doğru çalışması veya bir belgenin ilgili bölümünün bulunması, elde edilen içeriğin harici bir dil modeline gönderilebileceği anlamına gelmez. Bu bölüm, geliştirilen ajan tabanlı mimaride farklı kaynaklardan elde edilen bilgilerin model sağlayıcısına aktarılmadan önce nasıl değerlendirildiğini, maskeleme ve geri yükleme işlemlerinin nasıl düzenlendiğini ve hangi güvenlik sınırlamalarının mevcut olduğunu açıklamaktadır. İncelenen geliştirme sürümüne dayanan uygulama açıklamalarında kurum adı, gerçek kayıtlar, özel ağ adresleri, erişim bilgileri ve kuruma özgü kaynak kodu yayımlanmamaktadır.
+
+\subsection{Kurumsal Veri Gizliliği Problemi}
+
+Araştırmanın başlangıcında temel amaç, doğal dilde sorulan bir soruya kurumsal belgelerden bilgi getirerek cevap vermekti. Pilot kullanım kapsamı veri tabanları, araç çağrıları ve analitik işlemlere genişletildiğinde, yalnızca belgelerdeki metnin değil, kullanıcı mesajlarının, araç parametrelerinin, sayısal sonuçların ve kaynak üst verilerinin de korunması gerektiği ortaya çıktı. Bir personelin adı, bir kurum içi işlem numarası veya bir üretim ölçümü, geleneksel bir metin işleme sisteminde birbirinden farklı alanlarda bulunabilir. Ajan mimarisinde ise bu bilgiler aynı model bağlamında bir araya gelebilir.
+
+İlk değerlendirilen yaklaşımlardan biri yerel dil modellerinden yararlanmaktı. Bu yaklaşım, uygun şekilde yapılandırıldığında harici model hizmetine veri aktarımı ihtiyacını azaltır. Bununla birlikte geliştirme deneyiminde yerel modellerin bazı görevlerde beklenen cevap kalitesini sağlayamaması ve donanım gereksinimlerinin artması nedeniyle bulut modellerinden de yararlanılması gerekmiştir. Bu gözlem, bütün yerel modellerin bulut modellerinden daha düşük kaliteli olduğunu gösteren bir deneysel sonuç değildir. Belirli görevler ve kaynak koşulları altında elde edilen nitel bir geliştirme gözlemidir.
+
+Geliştirme sırasında çözülmesi gereken temel soru, harici modelden vazgeçmeden, modele gönderilmesi zorunlu olmayan hassas bilgilerin güvenilir uygulama ortamında tutulabilmesidir. Modelden bir veri tabanı sonucunu açıklaması istenebilir; ancak modelin bu açıklamayı hazırlamak için her zaman gerçek kimlikleri, ham ölçüm değerlerini veya erişim bilgilerini bilmesi gerekmez.
+
+Garfinkel ve arkadaşları (2023), kimliksizleştirme tekniklerini veri açıklama risklerini azaltmakla birlikte bilginin analitik değerini koruma amacıyla ele almaktadır. OWASP (2025) ise dil modeli uygulamalarında hassas bilgi açıklanmasını ayrı bir güvenlik riski olarak tanımlamaktadır. Bu tezde geri döndürülebilir maskeleme, anonimleştirme ile eş anlamlı kullanılmamaktadır. Orijinal değerle ilişki güvenilir ortamda korunuyorsa veri, uygun anlamda takma adlandırılmış veya maskelenmiş veridir; bağlamsal yeniden tanımlama riski tamamen ortadan kalkmış değildir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Kurumsal veri işleme sırasında belirlenen gizlilik sorunları}
+\begin{tabular}{L{0.38\linewidth} L{0.50\linewidth}}
+\toprule
+Sorun & Uygulanan veya hedeflenen kontrol \\
+\midrule
+Kullanıcı mesajında kişisel bilgi & Metin taraması ve kimlik maskeleme \\
+Yapılandırılmış sonuçlarda hassas alanlar & Alan ve tür temelli koruma \\
+Kaynak adı ve üst veri içinde hassas terimler & Şema ve politika bağlamında değerlendirme \\
+Modelin kimlik veya sayı uydurması & Referans doğrulama ve yerel bağlama \\
+Bulut modeli değişimi sırasında politika farkı & Merkezi sağlayıcı güven değerlendirmesi \\
+API anahtarı ve benzeri sırlar & Geri yüklenebilir maskeleme yerine redaksiyon \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Veri Sınıflandırma Mekanizması}
+
+Verinin hangi işlemle korunacağı yalnızca metin içindeki karakter örüntülerine göre belirlenmemektedir. Uygulama, veri sınıfı, veri kaynağı, alan yolu, belge sınıfı, sağlayıcının güven kategorisi ve varsa kuruma özgü politika kurallarını birlikte değerlendirmektedir. Bu yaklaşım özellikle yapılandırılmış veri için önemlidir: yalnızca bir sayıdan oluşan değer, kendi başına tarandığında kişisel veya ticari bilgi olarak algılanmayabilir; fakat bulunduğu alanın anlamı bu değerin gizli tutulmasını gerektirebilir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{İncelenen geliştirme sürümündeki varsayılan veri sınıfları ve işlemler}
+\label{tab:privacy-classification}
+\begin{tabular}{L{0.26\linewidth} L{0.25\linewidth} L{0.35\linewidth}}
+\toprule
+Veri sınıfı & Harici model & Onaylı yerel model \\
+\midrule
+Herkese açık & İzin & İzin \\
+Kurum içi & Maskeleme & İzin \\
+Kişisel & Maskeleme & İzin \\
+Gizli (confidential) & Engelleme & İzin \\
+Kısıtlı (restricted) & Engelleme & İzin \\
+Toplulaştırılmış & Maskeleme & İzin \\
+Sır (secret) & Redaksiyon & Redaksiyon \\
+Bilinmeyen & Maskeleme & İzin \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo varsayılan kararlar içindir; belirli kurallar ve zorunlu alt güvenlik sınırları ayrıca uygulanır. Özellikle sınıfı bilinmeyen belge kanıtı için harici sağlayıcıya yönelik engelleme kuralı bulunmaktadır. Toplulaştırılmış verinin harici modele açık biçimde aktarılması, varsayılan olarak serbest değildir; belirli bir alan için açık onay gerektiren kontrol tanımlanmıştır. Gizli veri bakımından varsayılan engelleme ile politika tarafından uygulanabilecek en düşük izinli koruma seviyesi birbirinden ayrılmaktadır. Bu ayrım, tablonun mutlak ve değişmez bir erişim yetkisi listesi olarak yorumlanmaması için önemlidir. Ayrıca yerel model için verilen bir izin kararı, kullanıcının kaynak erişim yetkisini genişletmez.
+
+Sistemde dört temel işlem bulunmaktadır:
+
+\begin{itemize}
+\item \textbf{Allow:} İzinli verinin belirtilen bağlamda kullanılması.
+\item \textbf{Mask:} Değerin güvenilir ortamda tutulması ve bir referans ile değiştirilmesi.
+\item \textbf{Redact:} Hassas bilginin çıkarılması veya geri yükleme amacı taşımayan bir belirteçle değiştirilmesi.
+\item \textbf{Block:} Politika gereği işlemin devam etmesinin engellenmesi.
+\end{itemize}
+
+Birden fazla uygun politika kuralının bulunması durumunda daha kısıtlayıcı kararın uygulanmasına yönelik öncelik kontrolü vardır. Politika yapılandırmasının biçimsel doğrulanması için Zod kullanılmaktadır. Bu doğrulama, hatalı yapılandırma biçimlerinin kabul edilmesini önlemeye yardımcı olur; politika içeriğinin bir kurum için hukuken veya operasyonel olarak yeterli olduğunu kendiliğinden kanıtlamaz.
+
+\subsection{Flare-Redact Kütüphanesi}
+
+Uygulamada kullanılan metin tarama ve geri döndürülebilir maskeleme bileşenlerinden biri \texttt{flare-redact} kütüphanesidir. İncelenen bağımlılık bildiriminde sürüm \texttt{1.13.1} olarak belirtilmiştir. Kütüphanenin kamuya açık teknik dokümantasyonunda, hassas değerleri belirlemek, değiştirmek ve gerektiğinde yerel eşleme üzerinden geri yüklemek için farklı işlevler tanımlanmaktadır (Flare Collection, t.y.).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Kullanılan kütüphane işlevleri ve uygulamadaki rolleri}
+\begin{tabular}{L{0.23\linewidth} L{0.65\linewidth}}
+\toprule
+İşlev & Uygulamadaki rol \\
+\midrule
+\texttt{scan} & Metin ve yapılandırılmış içerik üzerinde hassas örüntüleri arama \\
+\texttt{redact} & Hassas içeriği kaldırma veya sabit bir belirteçle değiştirme \\
+\texttt{createVault} & Geri döndürülebilir maskeleme için değer eşleme alanı oluşturma \\
+\texttt{restore} & Uygun eşleme üzerinden bilinen referansları geri yükleme \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kütüphane kullanımının sadeleştirilmiş bir örneği aşağıda verilmiştir. Kullanılan adres tamamen kurgusaldır ve örnek, kurumsal uygulamanın kaynak kodunun birebir kopyası değildir.
+
+\begin{quote}
+\small
+\begin{verbatim}
+import { createVault } from 'flare-redact';
+
+const vault = createVault();
+const original = 'Contact: demo@example.com';
+const masked = vault.redact(original);
+
+// Only the protected text is sent outward.
+// Restoration uses the local mapping.
+const restored = vault.restore(masked);
+\end{verbatim}
+\end{quote}
+
+Kütüphanenin varlığı tek başına veri güvenliği problemini çözmemektedir. Metinsel tarayıcı, örneğin hangi alanın bir kurumun gizli maliyetini ifade ettiğini, hangi model sağlayıcısına güvenildiğini veya kullanıcının hangi sonuçları görmeye yetkili olduğunu bilemez. Bu nedenle kütüphanenin üzerine, veri sınıflandırması ve model çağrısı yönetimi dahil olmak üzere uygulamaya özgü bir gizlilik katmanı geliştirilmiştir.
+
+\subsection{Geliştirilen Privacy Gateway Mimarisi}
+
+Gizlilik ağ geçidi (Privacy Gateway), harici model çağrısı ile kaynak veriler arasında bir kontrol sınırı oluşturmayı amaçlamaktadır. Ajanın model seçimi değişebilse de hassas bilgiyle ilgili kararlar yalnızca modelin sistem istemine bırakılmaz. Model çağrısından önce uygulama tarafından gerçekleştirilen işlemler, modelin dönüştürdüğü cevabın güvenilir ortamda tekrar işlenmesiyle tamamlanır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=44mm,minimum height=12mm}]
+\node[b] (a) at (0,0) {Kullanıcı ve yetkili\\veri kaynakları};
+\node[b] (b) at (0,-2) {Gizlilik politikası\\ve sınıflandırma};
+\node[b] (c) at (0,-4) {Maskeleme ve\\yerel eşleme};
+\node[b] (v) at (5.2,-4) {İstek kapsamındaki\\değer eşlemeleri};
+\node[b] (d) at (0,-6.3) {Harici dil modeli\\korunmuş bağlam};
+\node[b] (e) at (5.2,-6.3) {Yerel geri yükleme\\ve referans kontrolü};
+\node[b] (f) at (5.2,-8.1) {Yetkili kullanıcıya\\cevap};
+\draw[->] (a) -- (b);
+\draw[->] (b) -- (c);
+\draw[->] (c) -- (v);
+\draw[->] (c) -- node[left,font=\scriptsize]{Korunmuş istek} (d);
+\draw[->] (d) -- node[above,font=\scriptsize]{Cevap} (e);
+\draw[->] (v) -- (e);
+\draw[->] (e) -- (f);
+\draw[dashed] (-2.6,-7.12) rectangle (2.6,-5.48);
+\node[font=\scriptsize,anchor=north] at (0,-7.16) {Harici ortam};
+\end{tikzpicture}
+\caption{Gizlilik ağ geçidinin kavramsal işleyişi. Harici model, sol alttaki model düğümüdür; eşleme ve geri yükleme işlemleri uygulama ortamında kalır.}
+\label{fig:privacy-gateway}
+\end{figure}
+
+İncelenen uygulamada ağ geçidi, Node.js çalışma ortamında TypeScript ile geliştirilmiştir. \texttt{node:crypto} modülünden rastgele referans üretiminde, Zod'dan veri ve politika sözleşmelerinin kontrolünde, LangChain ve LangGraph'tan model çağrısı ve ajan akışlarının yönetiminde yararlanılmaktadır. Flare-Redact ile geliştirilen uygulama katmanı arasındaki ayrım Tablo~\ref{tab:privacy-contribution}'da özetlenmiştir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mevcut kütüphane ile geliştirilen uygulama katmanı arasındaki katkı ayrımı}
+\label{tab:privacy-contribution}
+\begin{tabular}{L{0.34\linewidth} L{0.54\linewidth}}
+\toprule
+Mevcut kütüphane yeteneği & Uygulamada geliştirilen ek mekanizma \\
+\midrule
+Hassas örüntü tarama & Alan, kaynak, sınıf ve sağlayıcıya bağlı karar \\
+Geri döndürülebilir değer eşleme & İstek kapsamına bağlı tür bilgili referans yönetimi \\
+Metin redaksiyonu & Yapılandırılmış sayı, tarih ve kimlik alanlarının korunması \\
+Metin taraması & Türkçe büyük/küçük harf biçimleri için ek normalleştirme \\
+Yerel geri yükleme & Araç parametreleri ve cevaplar için ayrışan geri yükleme akışları \\
+Maskeleme işlevi & Ajanın farklı model çağrılarına merkezi entegrasyon \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu tezdeki mühendislik katkısı yeni bir kriptografik algoritma icat etmek değil, mevcut tarama ve maskeleme bileşenlerini çok kaynaklı ve modelden bağımsız bir ajan mimarisinde denetlenebilir bir koruma sürecine dönüştürmektir.
+
+\subsection{Dinamik Veri Maskeleme Algoritması}
+
+Yapılandırılmış sonuçların korunmasında yalnızca JSON içindeki metinlerin taranması yeterli görülmemiştir. Geliştirilen yaklaşım, nesne ve liste alanlarını özyinelemeli biçimde işleyerek alan yoluna göre politika uygulamaktadır. Şema üzerinde tanımlanan hassasiyet bilgisi, veri türü ve alanın bağlamı biliniyorsa bunlar karar girdisi olarak kullanılmaktadır. Sayılar, tarih değerleri ve metinler için farklı tür bilgisine sahip geçici referanslar tutulabilmektedir.
+
+Kişi adlarına ilişkin bir diğer sorun, Türkçe metinlerde adların tümü büyük veya tümü küçük harflerden oluşabilmesidir. İncelenen uygulama, özgün metni ve Türkçe harf dönüşümleri uygulanmış biçimini tarayarak tespit edilen parçaların özgün konumlarına geri dönmeyi amaçlamaktadır. Örüntü tanıma sistemi bütün adları kesin olarak belirleyemeyeceğinden bu yöntem ek bir kontrol olarak değerlendirilmelidir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Tamamen sentetik veriler üzerinde referans temelli maskeleme örneği}
+\begin{tabular}{L{0.25\linewidth} L{0.28\linewidth} L{0.34\linewidth}}
+\toprule
+Alan & Orijinal değer & Model için kavramsal temsil \\
+\midrule
+Personel & Örnek Kişi A & \texttt{REF\_PERSON\_1} \\
+İşlem miktarı & 120 & \texttt{REF\_NUMBER\_2} \\
+Tarih & 2026-01-15 & \texttt{REF\_DATE\_3} \\
+Erişim sırrı & Kurgusal sır & \texttt{[REDACTED]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Referans adları örneğin anlaşılabilmesi için sadeleştirilmiş olup gerçek iç protokol belirteçlerini temsil etmemektedir. Eşleme aynı istek kapsamında yönetildiğinde, aynı değerin tutarlı biçimde kullanılması ve birden fazla cevabın oluşturulması sırasında doğru verinin geri yüklenmesi mümkün olur. Eşleme tablosunun kendisi de orijinal veri kadar hassas kabul edilmelidir.
+
+Geliştirilen kontrolün sadeleştirilmiş mantığı aşağıdaki sözde kodla ifade edilmektedir. Bu algoritma, gerçek uygulama kodunu veya bütün çalışma zamanı kontrollerini birebir aktarmamaktadır.
+
+\begin{quote}
+\small
+\begin{verbatim}
+for each field in authorized_evidence:
+    action = evaluate_policy(field, destination)
+
+    if action == BLOCK:
+        stop_request()
+    else if action == REDACT:
+        remove_sensitive_value(field)
+    else if action == MASK:
+        field = create_local_reference(field)
+    else:
+        keep_allowed_value(field)
+
+protected_input = scan_and_protect(evidence)
+model_output = call_model(protected_input)
+\end{verbatim}
+\end{quote}
+
+Maskeleme sırasında oluşan uygulama hatalarının sessizce yok sayılıp özgün girdinin harici modele iletilmemesi, güvenlik açısından önemli bir tasarım ilkesidir. Ayrıca kimlik doğrulama bilgileri veya kritik sırlar, normal bir değer gibi her zaman geri yükleme eşlemesine eklenmemelidir. İncelenen kod, kritik risk olarak algılanan değerlerin eşleme dışı bırakılması ve belirli sır sınıflarının redaksiyonu için kontroller içermektedir.
+
+\subsection{Güvenli Veri Geri Yükleme (Unmasking)}
+
+Model tarafında üretilen metin, orijinal değer yerine korunan referansı kullanabilmektedir. Örneğin önceki tablodaki sentetik bir analitik sonuç için modelin oluşturduğu metin, \texttt{REF\_PERSON\_1} kullanıcısının \texttt{REF\_NUMBER\_2} birim işlem gerçekleştirdiğini belirtebilir. Cevap uygulamaya döndüğünde yalnızca güvenilir eşleme alanında karşılığı bulunan referansların çözümlenmesi hedeflenir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, box/.style={draw,rounded corners,align=center,text width=56mm,minimum height=11mm}]
+\node[box] (a) at (0,0) {Model cevabı\\korunmuş referanslar};
+\node[box] (b) at (0,-1.8) {Referans ve sonuç\\bağlama denetimi};
+\node[box] (c) at (0,-3.6) {Politikaya uygun\\yerel geri yükleme};
+\node[box] (d) at (0,-5.4) {Nihai cevap üzerinde\\artık belirteç kontrolü};
+\node[box,text width=33mm] (x) at (5.2,-3.6) {Geçersiz sonuç\\veya redaksiyon};
+\draw[->] (a) -- (b);
+\draw[->] (b) -- (c);
+\draw[->] (c) -- (d);
+\draw[->] (b.east) -| (x.north);
+\draw[->] (d.east) -| (x.south);
+\end{tikzpicture}
+\caption{Cevabın uygulama tarafında geri yüklenmesi için basitleştirilmiş kontrol akışı.}
+\end{figure}
+
+Uygulamada modelin yanlış veya hayali bir referans üretmesi, referansın bir kısmını kesmesi ya da bir değeri farklı bir satır ile ilişkilendirmesi gibi olası hatalar için kontroller geliştirilmiştir. Eşleme kapsamında çözülemeyen geçerli referanslar hata oluşturabilir; bilinmeyen belirteçler temizlenebilir ve cevapta kalan iç protokol belirteçlerinin son kullanıcıya ulaşması engellenmeye çalışılır. Bu denetimler, modelin her anlamsal hatasını belirleyebildiği anlamına gelmemektedir.
+
+Araç parametrelerinin geri yüklenmesi de cevap geri yüklemeden ayrıdır. Örneğin izinli bir veri tabanı araması için maskeleme öncesindeki değer güvenilir uygulama ortamında gerekli olabilir. Sayısal bir alanın tür bilgisinin korunması, aracın yanlış türde parametre almamasına yardımcı olur. Ancak yerel geri yükleme, tek başına araç kullanımına izin vermez; ilgili kimlik ve veri erişim kontrolleri ayrıca uygulanmalıdır.
+
+İşlem sonunda istek kapsamındaki eşleme koleksiyonları temizlenmektedir. Bu, uygulama düzeyindeki referans yaşam döngüsünü sınırlandırır; bellekten güvenli fiziksel silme, sistemin tüm loglarının temizlenmesi veya hiçbir başka işlemde veri kalmadığı iddiasını desteklemez.
+
+\subsection{Yerel ve Bulut Modelleri İçin Güvenlik Politikaları}
+
+Yerel model tercih etmek, güvenlik mimarisinin sağlayıcıya bağlı tüm kararlarını ortadan kaldırmaz. Yerel olarak adlandırılan bir model yanlış yapılandırılmış bir uzak uç noktaya bağlanabilir. Bu nedenle incelenen uygulamada sağlayıcının türü yanında etkin hedefin onaylı yerel uç nokta olup olmadığı da değerlendirilir. Onay koşulları sağlanmadığında hedef, harici sağlayıcı olarak sınıflandırılır.
+
+Bu yaklaşım, aynı ajan içindeki yönlendirme, planlama ve cevap modeli farklı sağlayıcılara ait olduğunda gizlilik kararının çağrı bağlamına göre uygulanmasına olanak tanır. Bulut sağlayıcılarının kullanım koşulları, veri saklama uygulamaları ve kurumsal sözleşmeler ayrıca değerlendirilmesi gereken unsurlardır; maskeleme bunların yerine geçmez.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Model çalıştırma seçeneklerinin nitel tasarım karşılaştırması}
+\begin{tabular}{L{0.23\linewidth} L{0.30\linewidth} L{0.36\linewidth}}
+\toprule
+Boyut & Onaylı yerel model & Harici model ve gizlilik katmanı \\
+\midrule
+Veri aktarımı & Yerel sınır içinde kalabilir & Politika tarafından izin verilen veya dönüştürülen bağlam gönderilir \\
+Hesaplama kaynağı & Yerel kaynak ihtiyacı & Sağlayıcı kullanım maliyeti ve bağlantı gereksinimi \\
+Cevap kalitesi & Model ve göreve bağlı & Model ve göreve bağlı \\
+Güvenlik yönetimi & Yerel altyapı, yetki ve hedef kontrolü & Bunlara ek olarak aktarım ve sağlayıcı riski \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu karşılaştırma deneysel performans tablosu değildir. Her iki yaklaşım için de gerçek kullanım ölçümleri, veri sınıfları ve hedef sistem güvenliği ayrıca değerlendirilmelidir.
+
+\subsection{Ajan İş Akışlarında Veri Koruma}
+
+Bir RAG sisteminde yalnızca son cevap modelinin girdisini korumak yeterli olmayabilir. Planlayıcı, veri tabanı sorgusu üreticisi, yönlendirici ve cevap sağlayıcı farklı bağlamlarda hassas bilgileri kullanabilir. Geliştirilen ağ geçidi, incelenen ajan ve SQL iş akışlarında ilgili model çağrılarına entegre edilmiştir. Kaynak sonuçlarının yapılandırılmış biçimde korunması, istem içindeki hassas örüntülerin ayrıca taranması ve cevap sonrası referansların çözümlenmesi birbirini tamamlayan işlemlerdir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ajanın farklı işlem aşamalarındaki gizlilik kontrolünün amacı}
+\begin{tabular}{L{0.27\linewidth} L{0.61\linewidth}}
+\toprule
+Aşama & Koruma yaklaşımı \\
+\midrule
+Yönlendirme ve planlama & İstekteki hassas değerler ve kaynak bağlamı için politika uygulama \\
+Belge erişimi & Belge sınıfı ve içerik koruma kuralları \\
+SQL üretimi ve inceleme & Kısıtlı bağlam, korunmuş değerler ve yetkili şema bilgisi \\
+Araç yürütme & İzinli parametrelerin gerektiğinde güvenilir ortamda geri yüklenmesi \\
+Cevap üretimi & Korunmuş değerler ile yapılandırılmış sonuç referansları \\
+Sonuç sunumu & Yerel bağlama, geri yükleme ve belirteç kontrolü \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bir modelin veriyi doğru yorumlayabilmesi için izinli şema ve üst veri bilgisinin görünür kalması gerekebilir. İncelenen kodda belirli üst veri parçaları, tarama aşamasında geçici belirteçlerle korunup model çağrısından önce tekrar görünür hale getirilmektedir. Dolayısıyla bu işlem üst verinin harici modelden gizlendiği anlamına gelmez. Bu tür parçaların gerçekten paylaşılabilir olup olmadığının ayrıca denetlenmesi gerekir.
+
+Hassas sayısal değerlerin korunması, hesaplama işlemleri bakımından da önem taşımaktadır. Bir dil modelinin maskelenmiş sayıların farkını veya yüzdesini hesaplaması mümkün değildir. Bunun yerine hesaplama, uygun yetki ve kanıt bütünlüğü koşulları altında veri tabanında veya uygulamanın deterministik hesaplama bileşeninde gerçekleştirilebilir. Sonuç değeri de harici modele aktarılacaksa aynı gizlilik politikasına tabi tutulur. Böylece modelden matematiksel bir işlem için gereksiz biçimde ham sayıları istemek yerine, modelin görevi açıklama üretmekle sınırlandırılabilir.
+
+\subsection{Güvenlik Testleri ve Sınırlılıklar}
+
+Bu çalışma kapsamında kaynak kodu incelemesiyle belirlenen kontroller ile deneysel olarak ölçülmüş güvenlik sonuçlarının ayrılması gerekmektedir. Aşağıdaki tablo önerilen test senaryoları ve kabul koşullarını göstermektedir. Bunlar bu bölüm hazırlanırken yeniden çalıştırılmış test sonuçları değildir.
+
+\begin{longtable}{L{0.27\linewidth} L{0.36\linewidth} L{0.25\linewidth}}
+\caption{Gizlilik katmanı için önerilen doğrulama senaryoları}\\
+\toprule
+Senaryo & Doğrulama yöntemi & Beklenen koşul \\
+\midrule
+\endfirsthead
+\toprule
+Senaryo & Doğrulama yöntemi & Beklenen koşul \\
+\midrule
+\endhead
+Kişisel kimlik & Sentetik kimlik içeren girdiyle dış sağlayıcı yerine test adaptörü kullanma & Orijinal kimlik gönderilmez \\
+Hassas sayısal alan & Şemada hassas olarak tanımlanmış sayısal değer & Ham değer yerine referans bulunur \\
+Kısıtlı belge & Harici model ve kısıtlı belge politikası & Aktarım engellenir \\
+Bilinmeyen belge sınıfı & Belge sınıfı eksik koşulun benzetimi & Korumasız aktarım yapılmaz \\
+Sır içeren içerik & Yapay erişim sırrı ile çıktı denetimi & Sır geri yüklenebilir cevap olarak sunulmaz \\
+Hatalı referans & Model yanıtında tanımsız veya bozuk belirteç & Veri uydurulmaz; hata veya redaksiyon \\
+Sağlayıcı değişimi & Aynı istekle farklı güven kategorileri & İlgili politika yeniden değerlendirilir \\
+İstek ayrımı & Ayrı sentetik isteklerde referans yaşam döngüsü & Önceki isteğin eşlemesi kullanılmaz \\
+\bottomrule
+\end{longtable}
+
+Daha kapsamlı bir değerlendirmede dışarı gönderilen son model isteğinin kontrollü bir test adaptörü ile incelenmesi gerekmektedir. Testler gerçek kurumsal veri yerine sentetik değerler kullanılarak yürütülebilir. Ham değer sızıntısı, yanlış pozitif ve yanlış negatif tespitler, geri yükleme doğruluğu, politika engelleme davranışı ve maskeleme gecikmesi ölçülebilir. Görsel model ve embedding çağrıları, dosya yükleme, konuşma geçmişi, loglama, araç bağlantıları ve yeni sağlayıcı adaptörleri de ayrı aktarım yüzeyleri olarak değerlendirilmelidir. İncelenen metin tabanlı ağ geçidinin varlığı, bütün bu yüzeylerin korunduğunu tek başına kanıtlamaz.
+
+Diğer önemli sınırlama, bir kişinin adının veya bir sayının gizlenmiş olmasının tüm bağlamsal çıkarımları engellememesidir. Birden çok maskeleme dışı özellik birlikte değerlendirildiğinde yeniden tanımlama riski oluşabilir. Ayrıca izinli şema bilgisi, modelin çalışması için gerekli olsa dahi kurumun paylaşmak istemediği yapısal bilgileri açığa çıkarabilir. Bu riskler veri minimizasyonu, erişim denetimi ve düzenli politika incelemesi ile birlikte ele alınmalıdır.
+
+Sonuç olarak geliştirilen gizlilik katmanı, mevcut maskeleme kütüphanesini veri sınıflandırması, sağlayıcı güven değerlendirmesi, referans yönetimi ve ajan aşamalarındaki kontrollü veri aktarımıyla birleştirmektedir. Bu yaklaşımın amacı kişisel ve hassas kurumsal bilginin gereksiz yere harici sağlayıcılara aktarılma riskini azaltmaktır. Güvenlik garantisi, yüzde yüz maskeleme başarısı veya mevzuata tam uyumluluk bu bölümde ileri sürülmemektedir. Bu iddiaların ayrı güvenlik testleri, kurum politikası ve uygun değerlendirme kayıtları ile doğrulanması gerekir. Bir sonraki bölümde, gizlilik ve cevap kalitesi koşulları korunurken model çağrılarının maliyeti ve sistem performansı incelenecektir.
