@@ -1,2 +1,212 @@
 \section{Adaptif Akıl Yürütme ve Yeniden Planlama}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:adaptive-reasoning}
+
+Önceki bölümlerde farklı bilgi kaynaklarının sisteme nasıl bağlandığı, kullanıcının isteğine göre araçların nasıl seçildiği ve elde edilen kanıtların nasıl korunduğu açıklanmıştır. Ancak kurumsal bir ortamda bu işlemlerin bir kez başarıyla tamamlanması, kullanıcının sorusunun bütünüyle cevaplandığı anlamına gelmemektedir. Bu bölüm, geliştirilen mimarinin başarısız veya eksik bir ilk adımdan sonra nasıl yeni bir karar üretebildiğini, hangi koşullarda yeniden bilgi aradığını ve hangi koşullarda süreci sonlandırdığını ele almaktadır. Buradaki adaptif akıl yürütme kavramı, modelin iç düşünce zincirinin izlenmesi değil, dışarıdan gözlemlenebilen plan kararları, araç sonuçları, doğrulama durumları ve kontrol akışına dayalı yeniden planlama anlamında kullanılmaktadır.
+
+\subsection{Uygulama sırasında karşılaşılan problemler}
+
+Çalışmanın ilk aşamasındaki belge soru-cevap akışı için tek bir erişim ve cevap üretim adımı çoğu basit kullanım senaryosunda yeterli bir başlangıç sağlamıştır. Kurumsal pilot kullanım sırasında ise soruların kapsamı genişlemiş, birden fazla veri kaynağını ve hesaplamayı gerektiren istekler ortaya çıkmıştır. Örneğin bir dönemin toplamını sormakla iki dönemin toplamlarını karşılaştırıp farkı ve ilgili iş kuralını açıklatmak aynı işlem değildir. İkinci istek, yalnızca bir veri tabanı sorgusunun çalışmasıyla karşılanmış olmaz.
+
+Geliştirme sırasında karşılaşılan nitel sorunlardan biri, planlayıcının veri gerektiren bir istek için bazen hiçbir araç seçmemesi; bir diğeri ise doğru aracı seçmesine rağmen gerekli ölçüyü veya dönemi eksik bırakmasıdır. SQL üreticisinin geçersiz veya anlamsal açıdan uyumsuz bir sorgu önermesi, belge erişiminin ilgili parçayı bulamaması ve cevap üreticisinin kaynak verisinin yalnızca bir bölümünü metne aktarması da farklı aşamalarda gözlenen sorun sınıflarıdır. Bu sorunlar aynı kök nedene indirgenemez. Bir modelin daha güçlü bir sürümüyle değiştirilmesi, erişim yetkisi, eksik veri veya yanlış toplama düzeyi gibi sorunları tek başına çözmemektedir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Geliştirme sırasında belirlenen sorun sınıfları ve uygulanan kontrol yaklaşımı}
+\begin{tabular}{L{0.25\linewidth} L{0.30\linewidth} L{0.34\linewidth}}
+\toprule
+Sorun & Muhtemel sonuç & Mimari karşılık \\
+\midrule
+Araç seçilmemesi & Kurumsal kanıt olmadan cevap & Yapılandırılmış plan denetimi ve eksik kanıtın yeniden edinilmesi \\
+Yanlış kapsam & Yanlış dönem veya ölçünün sunulması & İstek kapsamının korunması ve sonuçla eşleştirilmesi \\
+Eksik kaynak sonucu & Çok parçalı sorunun yalnızca bir kısmının yanıtlanması & Kanıt boşluğunun belirlenmesi ve sınırlı yeniden planlama \\
+SQL hatası & Geçersiz veya anlamsal olarak yanlış sorgu & Ayrı sorgu doğrulama ve onarım döngüsü \\
+Arama sonucu bulunamaması & Kaynağın tamamında bilgi yokmuş gibi yorumlanması & Kapsamı koruyan alternatif arama stratejisi \\
+Gereksiz tekrar & Ek gecikme ve model maliyeti & Çağrı kimliği denetimi ve işlem bütçesi \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablodaki sorunlar geliştirme ve hata ayıklama deneyimlerini sınıflandırmaktadır; bunların sıklığına ilişkin ölçülmüş bir istatistik sunulmamaktadır. Çözüm olarak amaç, bütün sorular için daha fazla model çağrısı yapmak değil, ek işlemin gerçekten gerekli olup olmadığına karar verebilen bir kontrol yapısı oluşturmaktır.
+
+\subsection{Akademik yaklaşım ve araştırmanın konumu}
+
+Yao ve arkadaşları (2023), ReAct yaklaşımında model kararları ile harici ortamda gerçekleştirilen işlemleri bir araya getirmiştir. Bu yaklaşım, bir işlemin sonucunda edinilen bilginin sonraki kararı değiştirebilmesi açısından önemlidir. Asai ve arkadaşlarının (2024) Self-RAG çalışması, erişimin gerekliliğini ve elde edilen içeriğin cevap açısından uygunluğunu değerlendirme fikrini ele almaktadır. Yan ve arkadaşlarının (2024) Corrective RAG çalışması ise erişilen belgelerin kalitesine göre farklı erişim işlemlerinin tetiklenmesini incelemektedir.
+
+Bu tezde söz konusu çalışmaların algoritmalarının birebir gerçekleştirildiği veya onların deneysel sonuçlarının yeniden üretildiği ileri sürülmemektedir. Geliştirilen sistemin odağı, belge erişimine ek olarak yetkilendirilmiş araç sonuçlarını, yapılandırılmış analitik veriyi ve işlem durumlarını aynı kontrol akışında değerlendirmektir. Örneğin yanlış dönem için başarılı olarak tamamlanan bir SQL sorgusu, teknik açıdan hatasız olsa da kullanıcı niyetini karşılamamaktadır. Bu nedenle yeniden planlama yalnızca metnin ilgililiğine değil, işlem kapsamına ve kanıtın kullanılabilirliğine de bağlıdır. Ayrıca Corrective RAG'deki açık web erişimi gibi bir strateji, kurumsal kaynakların dışarı taşınmasını gerektiren bir varsayılan kurtarma işlemi olarak benimsenmemiştir.
+
+\subsection{Geri beslemeli karar döngüsünün mimarisi}
+
+Sistemin denetim grafiğinde karar verme, araç çalıştırma ve cevap hazırlama işlevleri birbirinden ayrılmıştır. İlk kararda kullanıcının isteği ve izinli araç kataloğu değerlendirilir. Araç çalıştırıldıktan sonra sonuç, gerekli durumlarda yeniden karar düğümüne aktarılır. Bu geçiş tek yönlü bir RAG zincirinden farklı olarak işlem sonucu üzerinden denetimli bir geri besleme sağlar.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, stepbox/.style={draw,rounded corners,align=center,minimum height=10mm,text width=35mm}]
+\node[stepbox] (a) at (0,0) {İstek ve kapsam};
+\node[stepbox] (b) at (0,-1.7) {Planlayıcı\\kararı};
+\node[stepbox] (c) at (0,-3.4) {Yetkili araç\\çalıştırma};
+\node[stepbox] (d) at (0,-5.1) {Sonuç ve kanıt\\denetimi};
+\node[stepbox] (e) at (0,-6.8) {Cevap sağlayıcı};
+\node[stepbox,text width=36mm] (f) at (5.1,-3.4) {Eksik kanıt veya\\giderilebilir hata};
+\draw[->] (a) -- (b);
+\draw[->] (b) -- (c);
+\draw[->] (c) -- (d);
+\draw[->] (d) -- node[right,font=\scriptsize]{Yeterli veya sınır} (e);
+\draw[->] (d.east) -| (f.south);
+\draw[->] (f.north) |- node[pos=0.7,above,font=\scriptsize]{Bütçe uygunsa} (b.east);
+\draw[->] (b.west) -- ++(-1.2,0) |- (e.west);
+\end{tikzpicture}
+\caption{Adaptif karar verme akışının sadeleştirilmiş gösterimi. Kanıt denetimi, ayrı bir grafik düğümü değil, araç sonucu ve koşullu geçişlerin mantıksal gösterimidir.}
+\label{fig:adaptive-loop}
+\end{figure}
+
+Karar durumu, önceki denemelerin kimliklerini, mevcut kanıtları, başarısız araç çağrısını, varsa kaynak sınırlamalarını, işlem sayaçlarını ve sonlandırma nedenini taşımaktadır. Planlayıcının yapılandırılmış çıktı sözleşmesi; cevap verme, erişim, kayıtlı bir aracı çağırma, birden fazla işlemden oluşan plan ve açıklama isteme seçeneklerini ayırmaktadır. Kurtarma kararı ise tekrar, alternatif, kısmi cevap veya durdurma biçiminde ifade edilebilmektedir.
+
+Bir salt okunur işlemin başarıyla tamamlanması genel durumda yeterlilik denetimini ortadan kaldırmaz. İncelenen uygulamada, tek bir kayıtlı araç çağrısından sonra doğrudan cevap aşamasına geçiş için işlemin tamamlandığını, yetkinin uygun olduğunu, kanıtın eksiksizliğini, niyetin karşılandığını ve cevabın doğrulandığını belirten durumlar birlikte aranmaktadır. Bu alanlar bir kontrol sözleşmesidir; bağımsız olarak her cevabın doğru olduğunun matematiksel kanıtı değildir. Gerekli durumlarda sıradaki araç çalıştırılır veya planlayıcı yeniden devreye girer.
+
+\subsection{Eksik kanıtın belirlenmesi ve kapsamın korunması}
+
+En önemli değişikliklerden biri, kullanıcının istediği kapsam ile fiilen elde edilen sonucun kapsamını ayrı kavramlar olarak ele almaktır. Bir istekte ölçü, dönem, popülasyon, gruplama, sıralama ve istenen çıktı biçimi bulunabilir. Önceki konuşma bu alanlardan bazılarını belirliyorsa, yeni istekte açıkça değiştirilmemiş koşullar korunur. Ancak bağımsız bir istek için eski filtreler otomatik olarak kullanılmamalıdır.
+
+Kanıt değerlendirme durumları yeterli, kısmi veya yetersiz olarak modellenmektedir. Eksik kanıt bulunduğunda planlayıcıdan mevcut sonucu tekrar üretmesi değil, somut eksikliği tanımlaması beklenir. Yeterlilik kararı, elde edilen sonucun kullanıcı isteğinde bulunan bütün zorunlu bileşenleri karşılamasına dayanır. Bununla birlikte salt okunur bir aracın her başarılı sonucu bütün kaynakların tarandığı veya başka bir kaynağın bulunmadığı anlamına gelmez.
+
+\begin{table}[htbp]
+\centering\small
+\caption{İstek kapsamı ve kanıt kapsamı arasındaki örnek ayrımlar}
+\begin{tabular}{L{0.30\linewidth} L{0.27\linewidth} L{0.32\linewidth}}
+\toprule
+İstek & Elde edilen sonuç & Beklenen sonraki davranış \\
+\midrule
+İki ayın toplamlarının karşılaştırılması & Yalnızca bir ayın toplamı & Eksik ayı kapsama göre edin \\
+En yüksek 10 kategorinin listesi & Doğru sıralanmış 10 kategori & İstenen sıralama doğrulanmışsa daha fazla satır arama \\
+Saat toplamı & Kayıt sayısı & Doğru ölçüyü edin; sayıyı saat olarak kullanma \\
+Belirli bir belgedeki düzenleme & İlgili parça bulunamadı & Yetkili belge kapsamında farklı arama stratejisini değerlendir \\
+Belirsiz yıllık dönem & Birden fazla yıl olası & Esaslı belirsizliği kullanıcıya sor \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Özellikle sıralama işlemlerinde başlangıçta gereksiz tekrar ihtiyacı ortaya çıkabilmektedir. Bir sorgunun on satır döndürmesi her zaman eksik veri anlamına gelmez: kullanıcı en yüksek on değeri istemişse, doğru ölçü ve sıralama ile elde edilen on satır yeterli olabilir. Buna karşılık kullanıcı bütün satırları istediğinde aynı sonuç yeterli değildir. Bu ayrım planlayıcının değerlendirme kurallarına yansıtılmıştır. Benzer biçimde, veri tabanında hesaplanmış tekil bir toplam değerin tekrar toplanması veya farklı gruplama düzeylerine ait ortalamaların birleştirilmesi engellenmesi gereken hatalardır.
+
+\subsection{Hata türlerine göre kurtarma stratejileri}
+
+Her başarısız çağrının otomatik olarak tekrar edilmesi hem maliyeti artırabilir hem de riskli sonuçlar doğurabilir. Uygulamada giderilebilir araç hataları ile sonlandırılması gereken hatalar ayrı değerlendirilir. Aynı başarısız aracın yeniden denenmesi için kurtarma kararının tekrar işlemi olması ve hatanın güvenli tekrar özelliğinin bulunması beklenir. Alternatif işlemin seçilmesi halinde mevcut araç kataloğundan farklı bir araç değerlendirilebilir. Hiçbir güvenli ve yararlı seçenek kalmadığında cevap aşamasına mevcut sınırlamalar aktarılır.
+
+Belge aramasında sonuç bulunamadığı zaman uygulanan özel kontrol, kullanıcının belirlediği kaynağı ve belgeyi korur. Arama ifadesi değiştirilebilir veya sistemin izin verdiği durumlarda sınırlı belge erişimi kullanılabilir. Bu işlem yeni erişim yetkisi oluşturmaz; kullanıcının seçmediği gizli bir kaynağın taranmasını da meşrulaştırmaz. Aynı arama parametreleriyle anlamsız bir tekrar yerine, farklı bir arama stratejisi gereklidir.
+
+Kullanıcıdan açıklama istemek ile sistemde eksik veri bulunması birbirinden ayrılmıştır. Dönem veya hangi ölçünün kastedildiği belirsizse kullanıcıya kısa bir soru sorulabilir. Ancak araç çalışmadıysa veya veri erişilemediyse bu durum kullanıcının isteğinde eksiklik varmış gibi sunulmamalıdır. Kullanıcı açıklama sorusunu cevapladığında değişmeyen koşullar korunmakta; yeni ve bağımsız bir istekte ise eski kapsamın aktarılmaması hedeflenmektedir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Kurtarma kararlarının kullanım koşulları}
+\begin{tabular}{L{0.20\linewidth} L{0.39\linewidth} L{0.27\linewidth}}
+\toprule
+Karar & Koşul & Kısıt \\
+\midrule
+Tekrar & Giderilebilir hata ve güvenli tekrar & İzinler ve sayaçlar korunur \\
+Alternatif & Önceki araç uygun değil veya eksik kanıt var & Yalnızca erişilebilir araçlar \\
+Açıklama & İstek anlamını değiştiren temel belirsizlik & Gereksiz kullanıcı sorusu yok \\
+Kısmi cevap & Bazı kanıtlar var, kalan eksikliği giderme mümkün değil & Eksik bileşen açıkça belirtilir \\
+Durdurma & Güvenli işleme devam edilemiyor veya bütçe tükendi & Doğrulanmamış sonuç üretilmez \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Anlamsal SQL sorgularının yerel onarım döngüsü}
+
+SQL üretimi sırasında ortaya çıkan hatalar için bütün ajanı yeniden başlatmak gerekli değildir. Altıncı bölümde açıklanan anlamsal analitik aracı kendi sınırlı onarım akışına sahiptir. Model aday sorguyu oluşturduktan sonra yapısal ve anlamsal kontroller yürütülür. Uygun bulunan sorgu yetkili veri kaynağında çalıştırılır; belirli başarısızlıklarda hata bilgisi bir sonraki adayın üretilmesinde kullanılabilir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=36mm,minimum height=10mm}]
+\node[b] (a) at (0,0) {SQL adayı};
+\node[b] (b) at (0,-1.7) {Yapısal ve anlamsal\\doğrulama};
+\node[b] (c) at (0,-3.4) {Yetkili sorgu\\çalıştırma};
+\node[b] (d) at (0,-5.1) {Sonuç veya\\başarısızlık durumu};
+\node[b] (e) at (5.0,-2.55) {Sınırlı hata bilgisi\\ve yeni aday};
+\draw[->] (a) -- (b);
+\draw[->] (b) -- (c);
+\draw[->] (c) -- (d);
+\draw[->] (b.east) -| (e.north);
+\draw[->] (c.east) -| (e.south);
+\draw[->] (e.east) -- ++(0.4,0) |- (a.east);
+\end{tikzpicture}
+\caption{SQL alt işlemindeki sınırlı onarım mekanizması. Yalnızca giderilebilir hatalar için geri besleme uygulanır.}
+\end{figure}
+
+Bu onarım döngüsünde önceki adayların tekrarını belirleyen kayıtlar, hata sınıfı ve doğrulama rehberliği tutulmaktadır. Geri besleme, yetki genişletme talimatı olarak kullanılamaz. Ham parametre değerlerinin veya gizlilik katmanıyla geri yüklenen sorguların geri besleme kaydında tutulmaması da tasarımın önemli bir unsurudur. Sağlayıcı, gizlilik ve bütçe hataları sıradan sorgu onarım hataları olarak ele alınmamaktadır.
+
+İncelenen geliştirme sürümünde üç aday, dört sorgu üretim çağrısı ve 45 saniyelik onarım zaman sınırı tanımlanmıştır. Bu sayaçlar birbirinden farklı amaçlara sahiptir; dört üretim çağrısı, dört geçerli adayın çalıştırılabileceği anlamına gelmez. SQL inceleyicisinin çağrıları da üretim çağrısı sayısıyla aynı ölçü değildir. Bu değerler çalışma sırasında kullanılan yapılandırma sınırlarıdır ve optimum değerler olduklarını gösteren deneysel bir karşılaştırma henüz sunulmamaktadır.
+
+Ajan düzeyindeki yeniden planlama ile SQL onarımı arasındaki fark, hatanın düzeyidir. İlkinde hangi bilgiye ve hangi araca ihtiyaç duyulduğu yeniden değerlendirilir. İkincisinde aynı izinli analitik görevin geçerli şekilde nasıl yerine getirileceği ele alınır. Bir SQL sorgusu başarılı biçimde tamamlanmış ancak kullanıcının istediği dönemin yalnızca bir bölümünü karşılamışsa, SQL onarım döngüsü yerine ajan düzeyindeki kapsam denetimi önem kazanır.
+
+\subsection{Tekrar kontrolü, sonlandırma ve maliyet}
+
+Yeniden planlama işleminin ilk biçiminde ortaya çıkabilecek temel mühendislik riski, aynı işlem sonucunu yeniden elde etmek için tekrar tekrar model veya araç çağrısı yapılmasıdır. Bu nedenle sistem araç kimliği ve parametreleri üzerinden önceki çağrıları karşılaştırır. Aynı plan içinde kuyruğa alınmış yinelenen çağrılar da filtrelenmektedir. Güvenli tekrarın açıkça mümkün olduğu başarısızlıklar dışında daha önce yapılan özdeş bir çağrının yeniden çalıştırılması önlenir. Bu kontrol sözdizimsel tekrarları azaltır; farklı parametrelerle aynı anlamı taşıyan her isteği kesin olarak tanıyan genel bir anlamsal eşdeğerlik kanıtı değildir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{İncelenen geliştirme sürümündeki kontrol sınırları}
+\begin{tabular}{L{0.40\linewidth} L{0.13\linewidth} L{0.36\linewidth}}
+\toprule
+Kontrol & Sınır & Amaç \\
+\midrule
+Ajan planlama döngüsü & 5 & Sürekli yeniden planlamayı önleme \\
+Araç yürütme denemesi & 5 & Gereksiz işlem sayısını sınırlama \\
+İstek düzeyi LLM sayacı & 16 & Sayaçla izlenen model çağrılarını sınırlama \\
+SQL aday sayısı & 3 & Yerel sorgu onarımını sınırlama \\
+SQL üretim çağrısı & 4 & Aday oluşturma tekrarlarını sınırlama \\
+SQL onarım zaman bütçesi & 45 sn & Onarım sürecinin zamanını sınırlandırma \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Grafikte araç sonucundan sonra yeniden planlama geçişi yapılırken model çağrısı sayacında ek pay bırakılmaktadır. Bu sınırlar, kullanıcı isteğinin iptal edilmesi ve mevcut sonlandırma durumuyla birlikte değerlendirilir. Sayaçla izlenmeyen harici sağlayıcı işlemlerinin de mutlaka aynı sınır içinde olduğu varsayılmamalıdır. Maliyet; modelin girdi ve çıktı belirteçleri, sağlayıcı ücretleri, araç çalıştırma ve işlem gecikmesi gibi ek bileşenlerden de etkilenir.
+
+\[
+C_{\mathrm{istek}}
+= \sum_{j=1}^{n} C_{\mathrm{model},j}
++ \sum_{k=1}^{m} C_{\mathrm{araç},k}
++ C_{\mathrm{altyapı}} .
+\]
+
+Bu ifade maliyet bileşenlerinin kavramsal bir gösterimidir; ölçülmüş maliyet sonucu değildir. Sistemde istenen hesaplama eksiksiz, yetkili ve uygun gruplama düzeyindeki veri üzerinden deterministik olarak yapılabiliyorsa, tekrar veri edinimi veya modelin sayıları metinsel bağlam üzerinden hesaplaması yerine yerel hesaplama seçeneği değerlendirilebilir. Örneğin iki karşılaştırılabilir sayısal değerin farkı doğrudan hesaplanabilir. Eksik dönem verisini hesaplama yoluyla telafi etmek ise mümkün değildir. Maliyet ve model sağlayıcısı seçimi on birinci bölümde daha ayrıntılı ele alınacaktır.
+
+\subsection{Örnek senaryo: eksik bir karşılaştırma isteğinin tamamlanması}
+
+Aşağıdaki senaryo, gerçek kurumsal veri veya deney kaydı içermeyen, kontrol mekanizmalarının birlikte nasıl çalışmasının beklendiğini gösteren bir örnektir. Kullanıcının iki dönemdeki toplam işlem miktarını karşılaştırmak, aradaki farkı hesaplamak ve ilgili kurum kuralını öğrenmek istediği varsayılmıştır.
+
+\begin{enumerate}
+\item İlk plan, analitik araçtan dönemlere ait ölçüleri ve belge erişim aracından ilgili kuralı edinmeyi amaçlar.
+\item Analitik araçtan yalnızca ilk dönemin doğrulanmış toplamı elde edilirse, ikinci dönem kanıtı eksik olarak değerlendirilir. Birinci dönem sonucu gereksiz yere yeniden istenmez.
+\item İkinci dönemin sonucu da edinilirse karşılaştırılabilir ölçü ve kapsam kontrol edilir. Yeterli veri varsa fark, uygun deterministik hesaplama ile elde edilebilir.
+\item Belge aramasında ilgili düzenleme bulunamazsa izinli belge kapsamı korunarak farklı arama ifadesi veya izin verilen erişim biçimi değerlendirilir.
+\item Sayısal karşılaştırma tamamlanmış fakat kural bulunamamışsa, sayısal sonucun dayanakları ile belgeye ilişkin sınırlama birbirinden ayrılarak sunulur. Kural model tarafından uydurulmaz.
+\end{enumerate}
+
+Bu örnekte bütün adımların tek bir üretim ortamı denemesinde başarıyla tamamlandığı iddia edilmemektedir. Özellikle farklı kanıtların birlikte sunulması, hesaplama için uygunluk denetimi ve bütün sonuçların arayüzde korunması konuları diğer bölümlerde açıklanan mekanizmalarla birlikte değerlendirilmelidir.
+
+\subsection{Değerlendirme, sınırlamalar ve sonraki deneyler}
+
+Uygulamanın önceki tek geçişli yaklaşımı ile geri beslemeli yaklaşım arasındaki fark, başarısız bir ilk sonucu nihai cevap olarak kabul etmek zorunda kalmamasıdır. Buna karşılık yeniden planlama yeteneği, her durumda en iyi kaynağın veya doğru sonucun bulunacağı garantisini vermez. Planlayıcı eksikliği yanlış sınıflandırabilir; SQL üretici ve inceleyici aynı anlamsal hatayı paylaşabilir; yetkili kaynak güncel olmayabilir veya kullanıcının istediği bilgi hiçbir kaynakta bulunmayabilir. Yapılandırılmış çıktı biçiminin geçerli olması da kararın anlamsal doğruluğunu tek başına kanıtlamaz.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Tek geçişli ve geri beslemeli yaklaşımın tasarım düzeyinde karşılaştırılması}
+\begin{tabular}{L{0.26\linewidth} L{0.28\linewidth} L{0.36\linewidth}}
+\toprule
+Boyut & Tek geçişli akış & Geliştirilen kontrol akışı \\
+\midrule
+Eksik veri & İlk sonuçla yetinilebilir & Boşluk değerlendirilir, uygun işlem aranır \\
+Hatalı SQL & İlk hatayla işlem kesilebilir & Kontrollü yerel onarım mümkündür \\
+Tekrar & İzleme yoksa yinelenebilir & Çağrı kimliği ve bütçe denetlenir \\
+Cevap kapsamı & Kısmi sonuç tam gibi sunulabilir & Kısmi ve yeterli kanıt ayrımı yapılır \\
+Maliyet ve gecikme & Daha az adım içerebilir & Ek doğrulama maliyeti doğabilir \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Deneysel değerlendirme için aynı sentetik soru kümesinin tek geçişli ve geri beslemeli yapılandırmalarla, aynı model ve kaynak koşulları altında çalıştırılması önerilmektedir. Araç seçilmemesi, yanlış dönem, geçersiz SQL, sonuçsuz belge araması, kasıtlı olarak eksik kaynak ve yinelenen çağrı gibi koşullar ayrı senaryolar olarak kaydedilmelidir. Başarılı kurtarma oranı, kapsam doğruluğu, yanlış tamlık beyanı, gereksiz çağrı sayısı, süre ve toplam maliyet ölçülmelidir. Başarı, yalnızca daha uzun bir metin üretilmesiyle değil, doğru kapsamın yetkili ve doğrulanabilir kanıtlarla karşılanmasıyla tanımlanmalıdır.
+
+Bu bölümün uygulama açıklamaları geliştirme sürecindeki nitel gözlemlere ve incelenen kaynak kodundaki kontrol koşullarına dayanmaktadır. Tekrarlanabilir deney kayıtları burada sunulmamakta, sayısal başarı artışı veya maliyet azalması ileri sürülmemektedir. Özellikle çok kaynaklı kanıtların uçtan uca birleştirilmesinin ve farklı sağlayıcılardaki davranışların karşılaştırmalı deneylerle incelenmesi gerekmektedir.
+
+Sonuç olarak adaptif yeniden planlama, ajan mimarisinin eksik veya başarısız işlemlere kontrollü tepki vermesini sağlayan bir güvenilirlik mekanizmasıdır. Bu mekanizma, yedinci bölümdeki araç orkestrasyonunun ve sekizinci bölümdeki kanıt değerlendirmesinin üzerine kurulmuştur. Bir sonraki bölümde yeniden erişim ve model çağrıları sırasında kurumsal verinin korunmasına ilişkin gizlilik ve güvenlik yaklaşımı ele alınacaktır.
