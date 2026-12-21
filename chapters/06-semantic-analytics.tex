@@ -1,0 +1,359 @@
+\section{Semantik Katman ve Veri Analitiği}
+\label{sec:semantic-analytics}
+
+Araştırmanın önceki aşamasında RAG ile belge tabanlı bilgi erişimi sağlanmış, ardından araç çağırma ve MCP entegrasyonu ile mevcut kurumsal sistemlerin işlevlerine erişim genişletilmiştir. Bu aşamada karşılaşılan temel sorun, analitik soruların her zaman mevcut araçların sunduğu işlem sözleşmeleriyle karşılanamamasıdır. Kullanıcılar daha önce tanımlanmamış gruplamalar, sıralamalar, dönem karşılaştırmaları ve birden fazla veri kaynağına dayanan hesaplamalar isteyebilmektedir. Bu ihtiyaç, kurumsal verinin yalnızca fiziksel tablo yapısıyla değil; ilişkileri, iş kuralları, ölçü birimleri ve erişim sınırlarıyla birlikte ele alınmasını gerektirmiştir.
+
+Bu bölümde araştırma kapsamında geliştirilen semantik katman (anlamsal katman) ve denetimli SQL analitiği mimarisi açıklanmaktadır. Açıklamalar kaynak kodun statik incelemesine ve araştırmacının uygulama gözlemlerine dayanır. Kuruma özgü tablo adları, gerçek kayıtlar, iş kuralları, bağlantı adresleri ve erişim bilgileri yayımlanmamaktadır. Örnekler ve veri modeli çizimleri temsili olup gerçek kurumsal şemanın bire bir kopyası değildir. İşlevlerin kaynak kodda bulunması, bütün senaryolarda hatasız çalıştıklarını veya belirli bir doğruluk oranına ulaşıldığını göstermemektedir.
+
+\subsection{Semantik Katmana Geçişin Gerekçesi}
+
+Belge temelli bilgi erişimi, önceden yazılmış açıklama ve raporların yorumlanması için önemli bir yöntemdir. Buna karşılık yapılandırılmış operasyonel veri üzerinde sayısal karşılaştırma yapılması gerektiğinde, cevabın dayandığı veri kümesinin tanımlanması ve hesaplamanın doğru kapsamda yürütülmesi gerekir. Örneğin bir dönemin toplam çalışma süresinin bulunması ile o sürenin çalışan, departman veya hafta düzeyinde karşılaştırılması aynı analitik işlem değildir.
+
+Sabit uç noktalara dayalı çözümde kurumsal sistemin sunduğu hazır işlemler kullanılır. Bu yaklaşım belirli ve iyi tanımlanmış işlevler için uygun olmakla birlikte, her yeni soru biçimine ayrı bir uç nokta eklenmesi gereksinimi bakım yükünü artırabilir. Önceki bölümde açıklanan dinamik araç yönetimi, mevcut servislerin entegrasyonunu kolaylaştırmış ancak mevcut olmayan servis işlevlerini kendiliğinden oluşturamamıştır.
+
+Semantik katmanla amaç, bir yandan kullanıcının analitik isteğinin ifade edilebilmesini, diğer yandan bu isteğin yalnızca izin verilen veri kaynakları ve tanımlı ilişkiler üzerinden işlenmesini sağlamaktır. Örneğin bir kullanıcı farklı dönemler arasındaki değişimi sorabilir. Bu isteğin karşılanabilmesi için hangi ölçütün karşılaştırılacağı, dönemlerin sınırları, ilgili gruplama düzeyi ve sonuçların hangi birimde sunulacağı açık olmalıdır.
+
+Geliştirilen çözümde semantik bilgi, modelin veritabanındaki tüm tabloları serbestçe keşfetmesi yerine denetimli bir şema kataloğu ve iş bağlamı aracılığıyla sunulur. Böylelikle dinamik soru işleme yeteneği, fiziksel veri kaynağının erişim sınırlarından bağımsız bir özgürlük olarak değerlendirilmez. Bir sorunun gerektirdiği ölçüt, ilişki veya kaynak tanımlı değilse mevcut yeteneklerin dışında olduğu bildirilebilir.
+
+\subsection{Text-to-SQL ve Semantik Katman Yaklaşımlarının Karşılaştırılması}
+
+Text-to-SQL, doğal dil ile ifade edilen soruların ilişkisel veritabanlarında çalıştırılabilecek SQL sorgularına dönüştürülmesini ele alan bir araştırma alanıdır. Spider veri kümesi, birden fazla alanda ve farklı veritabanı şemalarında karmaşık doğal dil sorgularını SQL ile eşleştirme problemini incelemek için geliştirilmiştir (Yu ve diğerleri, 2018). Dil modelinin yalnızca söz dizimi bakımından geçerli bir sorgu üretmesi yeterli değildir; seçilen tablo, ilişkiler, filtreler ve hesaplamalar da kullanıcının niyetine uygun olmalıdır.
+
+Semantik katman yaklaşımında fiziksel kaynaklar ile analitik tüketiciler arasında iş anlamı taşıyan tanımlar bulunur. Örneğin bir ölçütün hangi veriden ve hangi toplama kuralıyla elde edileceği ortak biçimde ifade edilebilir. Semantik katmanların mevcut uygulamalarına ilişkin teknik örneklerden biri dbt Semantic Layer mimarisidir (dbt Labs, t.y.). Bu araştırmadaki çözüm ise söz konusu ürünü kullandığı veya yeniden uyguladığı iddiasında değildir. Geliştirilen yapı, araştırma sisteminin denetimli SQL üretimi, iş bağlamı ve ajan yürütme gereksinimlerine göre tasarlanmıştır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Doğrudan Text-to-SQL yaklaşımı ile araştırmada geliştirilen çözümün kavramsal karşılaştırması}
+\label{tab:ch6-comparison}
+\begin{tabular}{L{0.22\textwidth}L{0.32\textwidth}L{0.35\textwidth}}
+\toprule
+\textbf{Boyut} & \textbf{Doğrudan SQL üretimi} & \textbf{Geliştirilen yaklaşım}\\
+\midrule
+Şema bağlamı & Modele verilen tablo ve alan bilgisinden yararlanır. & İzinli şema kataloğu ve iş anlamı birlikte kullanılır.\\
+İlişkiler & Sunulan şemadan çıkarılabilir. & Önceden tanımlanmış ve tekillik koşulları denetlenmiş ilişkiler.\\
+Doğrulama & Uygulamaya göre değişir. & Programatik AST kontrolü ve model tabanlı semantik inceleme.\\
+Hata yönetimi & Uygulamaya göre yeniden üretim olabilir. & Sınırlı aday üretimi, hata geri bildirimi ve durdurma.\\
+Hesaplama & Üretilen sorgunun kapsamına bağlıdır. & İzinli sorgunun veritabanında yürütülmesi ve sonuç yapısının korunması.\\
+Güvenlik & Ayrı denetimlerle sağlanabilir. & Katalog, sorgu doğrulaması ve kısıtlı veritabanı rolü birlikte uygulanır.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:ch6-comparison} bir performans karşılaştırması değildir. Text-to-SQL sistemleri de güvenlik ve semantik doğrulama mekanizmaları içerebilir. Burada karşılaştırılan özellikler, araştırma sistemindeki tasarım kararlarını açıklamak amacıyla verilmiştir.
+
+\subsection{Geliştirilen Semantik Analitik Mimarisi}
+
+Semantik analitik işlevi, önceki bölümde anlatılan araç kataloğuyla bütünleşen bir yürütme yolu olarak tasarlanmıştır. Ajan planlayıcısı kullanıcının isteğinin analitik veri gerektirdiğini belirlediğinde uygun araç seçilebilir. Bu araç, sorgunun fiziksel olarak çalıştırılmasından önce ayrı bir SQL üretim ve doğrulama akışı yürütür.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=.8cm,text width=5.4cm,fill=gray!7},wide/.style={box,text width=10.5cm}]
+\node[wide,fill=blue!8] (a) at (0,0) {Doğal dilde analitik kullanıcı sorusu};
+\node[wide] (b) at (0,-1.05) {Ajan planlayıcısı ve analitik araç seçimi};
+\node[box,text width=3.0cm] (c1) at (-4,-2.45) {Şema kataloğu\\İzinli alanlar};
+\node[box,text width=3.0cm] (c2) at (0,-2.45) {İş bağlamı\\Ölçüt ve birim};
+\node[box,text width=3.0cm] (c3) at (4,-2.45) {İlişkiler\\Kardinalite};
+\node[wide,fill=blue!8] (d) at (0,-3.8) {SQL adayı ve bağlı parametrelerin üretilmesi};
+\node[wide,fill=yellow!15] (e) at (0,-4.95) {AST tabanlı programatik doğrulama};
+\node[wide,fill=yellow!15] (f) at (0,-6.1) {Semantik SQL incelemesi};
+\node[wide,fill=green!10] (g) at (0,-7.25) {Kısıtlı veritabanı bağlantısı ve salt okunur yürütme};
+\node[wide] (h) at (0,-8.4) {Yapılandırılmış sonuç, kapsam ve yürütme kanıtı};
+\draw[->,thick] (a)--(b);
+\draw[->,thick] (b.east)--(6.4,-1.05)--(6.4,-3.8)--(d.east);
+\draw[->] (c1.south)--(d.north);
+\draw[->] (c2.south)--(d.north);
+\draw[->] (c3.south)--(d.north);
+\draw[->,thick] (d)--(e);
+\draw[->,thick] (e)--(f);
+\draw[->,thick] (f)--(g);
+\draw[->,thick] (g)--(h);
+\end{tikzpicture}
+\caption{Semantik analitik aracının ana yürütme katmanları (yazarın çizimi).}
+\label{fig:ch6-architecture}
+\end{figure}
+
+Şekil~\ref{fig:ch6-architecture}'deki aşamalar birbirinden ayrılmış sorumluluklara sahiptir. Şema kataloğu kullanılabilir kaynakların teknik temsilini sağlar. İş bağlamı, verinin neyi ifade ettiğine ilişkin bilgi sunar. SQL üreticisi bu bağlama göre bir aday oluşturur. Yapısal doğrulayıcı adayın izin verilen SQL yapısına uygunluğunu kontrol ederken semantik inceleme, sorgunun kullanıcı isteğini karşılayıp karşılamadığını değerlendirmeye çalışır. Veritabanı servisi ise kabul edilen sorguyu yeniden doğruladıktan sonra kısıtlı bağlantı üzerinden yürütür.
+
+Bu işlevlerin ayrılması, bir aşamanın kabul kararının diğer aşamalardaki kontrolleri devre dışı bırakmaması açısından önemlidir. Örneğin modelin sorguyu doğru bulması, programatik güvenlik politikasının ihlal edilebileceği anlamına gelmez. Aynı şekilde, yapısal olarak geçerli bir sorgunun kullanıcı sorusuna doğru cevap verdiği de varsayılamaz.
+
+İncelenen yürütme akışında model tabanlı çağrılar ortak model oluşturma ve yapılandırılmış çıktı mekanizmalarından yararlanır. Bu, dil modeli sağlayıcısı değiştiğinde bütün SQL yürütme altyapısının değiştirilmesini gerektirmeyen bir tasarım sağlar. Bununla birlikte her modelin aynı doğrulukta aday oluşturduğu veya farklı modeller arasında deneysel olarak eşdeğer performans elde edildiği söylenmemektedir.
+
+\subsection{Veri Modeli, İlişkiler ve Ölçütlerin Tanımlanması}
+
+Araştırma sistemindeki semantik bilgi, uygulamaya gömülü şema ve iş bağlamı tanımları ile başlatılır. Bu yapı bütün veritabanını otomatik olarak anlayan veya herhangi bir şemaya kendiliğinden uyarlanan genel amaçlı bir semantik model oluşturucu değildir. Onaylanmış ilişkilerin, alanların ve iş kurallarının geliştirme aşamasında açık biçimde tanımlanması gerekir. Bu tercih, başlangıçtaki yapılandırma maliyeti karşılığında modelin erişebileceği kaynakları sınırlandırır.
+
+\subsubsection{Şema kataloğu ve iş bağlamı}
+
+Katalogda ilişkisel kaynakların alan adları, veri tipleri, seçilebilirlik durumu ve veri sınıflandırmaları bulunur. İncelenen uygulamada dahili, toplulaştırılabilir ve kişisel veri sınıfları ayırt edilmektedir. Bu sınıflar verinin her türlü gizlilik özelliğini eksiksiz olarak ifade eden bir sınıflandırma sistemi değil, sorgu doğrulamasının kullanabileceği uygulama düzeyindeki işaretlerdir.
+
+İş bağlamı, ölçütlerin anlamını, uygun veri kaynaklarını, dönemleri ve birimleri açıklamak için kullanılmaktadır. Örneğin saat cinsinden bir toplam ile kayıt adedinin aynı ölçüt olarak değerlendirilmesi doğru değildir. Modelin bu ayrımı yalnızca alan adından çıkarması yerine açık iş anlamının kullanılması hedeflenmiştir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Semantik modelin kavramsal bileşenleri ve uygulamadaki temsilleri}
+\label{tab:ch6-model}
+\begin{tabular}{L{0.24\textwidth}L{0.67\textwidth}}
+\toprule
+\textbf{Bileşen} & \textbf{Uygulama karşılığı}\\
+\midrule
+Varlık ve kaynak & İzin verilen ilişkiler ve kaynak tabloları.\\
+Boyut & Tarih, grup veya kategori gibi filtreleme ve gruplama için izin verilen alanlar.\\
+Ölçüt & İş bağlamı ve birim bilgisiyle tanımlanan, toplulaştırmaya uygun değerler.\\
+Ayrıntı düzeyi & Sonucun hangi varlık veya grup düzeyinde hesaplandığı.\\
+İlişki & Açıkça tanımlanan birden-bire veya bire-bir eşleşme kuralları.\\
+Veri sınıfı & Alanın dahili, toplulaştırılabilir veya kişisel niteliği ve seçilebilirlik bilgisi.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Temsili ilişkisel model}
+
+Şekil~\ref{fig:ch6-erd}'de kurumsal verinin yerine kullanılan temsili bir ilişkisel model gösterilmektedir. Burada departman, çalışan, dönem ve çalışma kaydı varlıkları bulunmaktadır. Model, gerçek veritabanı şemasını veya kurumun özel iş kurallarını ifşa etmeden ilişki doğrulamasının neden önemli olduğunu açıklamak için oluşturulmuştur.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},entity/.style={draw,rounded corners=3pt,align=left,text width=4.6cm,minimum height=2.0cm,inner sep=7pt,fill=gray!7}]
+\node[entity] (a) at (-3.2,0) {\textbf{Departman}\\\rule{4.4cm}{.4pt}\\ PK: departman kimliği\\ Ad, kategori};
+\node[entity] (b) at (3.2,0) {\textbf{Çalışan}\\\rule{4.4cm}{.4pt}\\ PK: çalışan kimliği\\ FK: departman kimliği};
+\node[entity] (c) at (-3.2,-3.5) {\textbf{Dönem}\\\rule{4.4cm}{.4pt}\\ PK: dönem kimliği\\ Ay, yıl};
+\node[entity] (d) at (3.2,-3.5) {\textbf{Çalışma kaydı}\\\rule{4.4cm}{.4pt}\\ PK: kayıt kimliği\\ FK: çalışan ve dönem\\ Ölçüt: çalışma süresi};
+\draw[thick] (a.east)--node[above,font=\scriptsize,pos=.14]{1}node[above,font=\scriptsize,pos=.86]{N}(b.west);
+\draw[thick] (b.south)--node[right,font=\scriptsize,pos=.14]{1}node[right,font=\scriptsize,pos=.86]{N}(d.north);
+\draw[thick] (c.east)--node[above,font=\scriptsize,pos=.14]{1}node[above,font=\scriptsize,pos=.86]{N}(d.west);
+\end{tikzpicture}
+\caption{İlişkisel veri modelinin anonim, temsili varlık-ilişki çizimi (yazarın çizimi; gerçek kurum şeması değildir).}
+\label{fig:ch6-erd}
+\end{figure}
+
+Bu örnekte bir departmanın birden fazla çalışanı, bir çalışanın da birden fazla çalışma kaydı olabilir. Bir departman toplamını hesaplamak için çalışma kayıtlarını doğru ayrıntı düzeyinde birleştirmek gerekir. Birden fazla detay tablosunun doğrudan birleştirilmesi durumunda aynı çalışma kaydı birden fazla kez tekrar edebilir. Sorgu teknik olarak başarılı olsa bile toplam yanlış olabilir.
+
+\subsubsection{Kardinalite ve çoğalma riskinin denetimi}
+
+İncelenen uygulamada izin verilen ilişkiler açıkça tanımlanmakta ve bunların kardinalitesine ilişkin koşullar başlangıçta veritabanı üst verisiyle kontrol edilmektedir. Bire-bir ilişkide her iki ucun tekilliği; birden-bire ilişkide ise tek tarafın benzersizliği aranır. Geçerli, kısmi olmayan ve tek sütunlu benzersiz indeksler bu denetimde kullanılan kanıtlar arasındadır. Gerekli tekillik doğrulanamıyorsa ilişki kullanılabilir ilişkiler listesinden çıkarılabilir.
+
+Bir örnekte bir gruba ait iki süre kaydı ve üç ayrı olay kaydı bulunduğu varsayılsın. Bu iki detay kümesinin yalnızca grup üzerinden eşleştirilmesi altı satır oluşturabilir. Sürelerin doğrudan toplanması halinde her süre üç kez sayılabilir. Bu sayılar gerçek ölçüm değil, ilişkisel çoğalma problemini anlatan küçük bir örnektir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=.8cm,text width=4.7cm,fill=gray!7}]
+\node[box] (a) at (-3,0) {Süre kayıtları\\2 satır};
+\node[box] (b) at (3,0) {Olay kayıtları\\3 satır};
+\node[box,fill=red!9] (c) at (0,-1.45) {Doğrudan grup eşleştirmesi\\6 satır; tekrar riski};
+\node[box,fill=green!10] (d) at (-3,-3.0) {Süreyi önce grup düzeyinde\\toplulaştır};
+\node[box,fill=green!10] (e) at (3,-3.0) {Olayı önce grup düzeyinde\\toplulaştır};
+\node[box,text width=9.4cm,fill=blue!8] (f) at (0,-4.5) {Ortak ayrıntı düzeyinde birleştirme ve ölçütleri ayrı koruma};
+\draw[->] (a.south)--(c.north);
+\draw[->] (b.south)--(c.north);
+\draw[->] (a.west)--(-6,0)--(-6,-3)--(d.west);
+\draw[->] (b.east)--(6,0)--(6,-3)--(e.east);
+\draw[->] (d.south)--(f.north);
+\draw[->] (e.south)--(f.north);
+\end{tikzpicture}
+\caption{Detay kayıtlarının doğrudan birleştirilmesinde çoğalma riski ve ortak ayrıntı düzeyi ilkesi (temsili tasarım).}
+\label{fig:ch6-fanout}
+\end{figure}
+
+Şekil~\ref{fig:ch6-fanout}'daki ön toplulaştırma, sorunun gerektirdiği ortak ayrıntı düzeyi mevcut olduğunda uygulanabilecek bir yöntemdir. Her çok kaynaklı analizin bu şekilde çözülebileceği varsayılmamıştır. Araştırma sisteminde SQL doğrulayıcısı, kaynak kökeni ve tekillik bilgisine göre bazı güvenli olmayan bağlantıları engeller. İlişki geçerli olsa bile kullanılan ölçütün iş anlamı ayrıca göz önüne alınmalıdır.
+
+\subsection{Dinamik SQL Adayı Üretimi}
+
+SQL üretici bileşeni, kullanıcı isteği, izinli şema kataloğu, doğrulanmış ilişkiler ve iş bağlamını dikkate alır. Modelden serbest biçimde bir SQL metni alınması yerine yapılandırılmış bir karar beklenir. Model ya sorgu metni ve bağlı parametreleri içeren bir aday oluşturur ya da gerekli ölçüt, ayrıntı düzeyi, ilişki veya kaynağın bulunmadığını belirterek isteğin desteklenmediğini bildirir.
+
+Bu ayrımın amacı, mevcut olmayan bir veri alanı veya iş kuralının model tarafından tahmin edilmesini geçerli bir sorgu üretme yöntemi olarak kabul etmemektir. Desteklenmeyen kararın kendisi de modelin değerlendirmesine dayandığından her durumda kusursuz değildir; ancak belirsizliğin ifade edilmesi için açık bir yol sağlar.
+
+Örneğin, Şekil~\ref{fig:ch6-erd}'deki temsili veri modelinde kullanıcı bir yılın belirli ayındaki departman bazlı çalışma süresini isteyebilir. Uygun kaynak ve ilişki mevcutsa model parametreli bir sorgu önerebilir. Aşağıda yalnızca bu ilkeyi açıklamak için temsili, çalıştırılmamış bir SQL gösterimi verilmiştir. Bu sorgu gerçek kurumsal şemaya ait değildir ve araştırma doğrulayıcısının kabul ettiği bir test sonucu olarak sunulmamaktadır.
+
+\begin{quote}
+\small\ttfamily
+SELECT d.name, SUM(w.working\_hours) AS total\_hours\\
+FROM example\_work\_records w\\
+JOIN example\_employees e ON w.employee\_id = e.id\\
+JOIN example\_departments d ON e.department\_id = d.id\\
+WHERE w.period\_id = \$1\\
+GROUP BY d.name\\
+ORDER BY total\_hours DESC;
+\end{quote}
+
+Örnekte dönem değeri sorgu metnine doğrudan eklenmek yerine ayrı bir parametre olarak temsil edilmiştir. Gerçek uygulamadaki aday üretimi, izinli sütunlar, fonksiyonlar ve ilişkiler için daha ayrıntılı kısıtlamalara tabidir. Bu nedenle örnek SQL'in geçerli bir PostgreSQL ifadesi olması, sistemde otomatik olarak kabul edileceği anlamına gelmez.
+
+SQL üretici, sıralama, grup düzeyi, tarih filtreleri ve ölçütlerin belirlenmesi açısından analitik planlama rolü taşır. Aritmetik işlemler ise mümkün olduğunda veritabanında yürütülür. Modelin dönen satırları zihinsel olarak yeniden toplayıp hesaplaması, veritabanının zaten hesapladığı bir değer yerine kullanılmamalıdır.
+
+\subsection{Programatik Doğrulama ve Semantik SQL İncelemesi}
+
+Geliştirilen sistemde iki farklı doğrulama biçimi birbirini tamamlar. Birincisi SQL yapısının programatik olarak denetlenmesi, ikincisi kullanıcının isteğiyle sorgu arasındaki anlam uyumunun model aracılığıyla değerlendirilmesidir.
+
+\subsubsection{Soyut sözdizimi ağacı tabanlı doğrulama}
+
+SQL metninin yalnızca anahtar kelime aramasıyla denetlenmesi yeterli değildir. Bir sorgu iç içe ifadeler, ortak tablo ifadeleri, takma adlar ve fonksiyon çağrıları içerebilir. Bu nedenle uygulamada PostgreSQL ile uyumlu bir ayrıştırıcı kullanılarak sorgunun soyut sözdizimi ağacı (Abstract Syntax Tree, AST) elde edilir. İncelenen kodda ayrıştırıcı ve veritabanı ana sürüm uyumuna yönelik denetim bulunmaktadır.
+
+Doğrulama sırasında yalnızca tek bir izinli okuma sorgusunun bulunması, erişilen kaynakların ve alanların katalogda yer alması ve işlemlerin izin verilen yapı kapsamında olması denetlenir. Parametre referansları, izinli fonksiyonlar, operatörler, dönüşümler, çıktı sütunları ve karmaşıklık sınırları da değerlendirilir. Kişisel alanların yetkisiz biçimde sonuç olarak döndürülmesi veya izin verilmeyen gruplama amacıyla kullanılması engellenmeye çalışılır.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{AST tabanlı SQL doğrulamasındaki denetim alanları}
+\label{tab:ch6-ast}
+\begin{tabular}{L{0.27\textwidth}L{0.64\textwidth}}
+\toprule
+\textbf{Denetim} & \textbf{Amaç}\\
+\midrule
+Sorgu biçimi & Tek izinli SELECT yapısına uygunluk ve yan etkili işlemlerin kısıtlanması.\\
+Kaynak ve alan & İzinli tablo, alan ve seçilebilirlik kurallarına uygunluk.\\
+Parametreler & Bağlı değerlerin ve parametre referanslarının doğrulanması.\\
+İlişki ve köken & Birleştirme anahtarlarının, kaynak kökenlerinin ve tekillik koşullarının kontrolü.\\
+İfade yapısı & İzinli fonksiyon, operatör ve dönüşüm çeşitlerinin sınırlandırılması.\\
+Kişisel veri & Korunan alanların doğrudan sonuç olarak sunulmasının veya uygunsuz gruplamanın engellenmesi.\\
+Kaynak sınırları & AST karmaşıklığı, parametre, sütun ve çıktı satırı sınırları.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Semantik SQL incelemesi}
+
+Yapısal kontrolden geçen sorgu ayrı bir model tabanlı inceleme aşamasına alınır. Bu aşamanın görevi yalnızca SQL'in çalışabilir olup olmadığını değerlendirmek değildir. Kullanıcı sorusunun istediği ölçütün, tarih aralığının, filtrelerin, gruplama düzeyinin, sıralamanın ve sonucun kapsamının doğru şekilde ifade edilip edilmediği incelenir.
+
+Örneğin en yüksek değere sahip on grubun istenmesi halinde, yalnızca on satır sınırlaması uygulanması yeterli değildir; ilgili ölçüte göre sıralama da gerekir. Bir karşılaştırma sorusunda iki dönemden yalnızca birinin yer alması da anlam düzeyinde bir hatadır. İncelenen uygulama, ilk N sonucu istendiğinde sıralama bulunmadığı durumda ek bir kontrol uygulamakta ve modelin değerlendirdiği sonuç kapsamını kaydetmektedir.
+
+İnceleyici kabul veya ret kararı ile gerektiğinde hata türlerini ve düzeltme yönlendirmesini yapılandırılmış biçimde üretir. Bu mekanizma modelin yapabileceği anlamsal hataları azaltmayı amaçlar; aynı model ailesinden yararlanan iki çağrının aynı yanlış varsayımda birleşebilmesi de mümkündür. Dolayısıyla semantik inceleme istatistiksel doğruluk garantisi veya formel ispat değildir. Geçerli bir sorgunun gerçek veri üzerinde beklenen sonucu verdiği, bağımsız referans sorguları ve test vakalarıyla ölçülmelidir.
+
+\subsection{Sınırlı Yeniden Üretim ve Hata Düzeltme Döngüsü}
+
+Kurumsal soruların çeşitliliği nedeniyle ilk SQL adayının her zaman kabul edilmesi beklenmez. İncelenen uygulamada SQL analitik işlevi durum grafiği olarak düzenlenmiştir. Aday üretimi, ön doğrulama, semantik inceleme ve onaylı yürütme ayrı düğümler olarak bulunur. Bir aşama düzeltilebilir bir hata bildirdiğinde önceki aday yeniden üretim için geri bildirim olarak kullanılabilir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,text width=5.7cm,align=center,minimum height=.85cm,fill=gray!7}]
+\node[box,fill=blue!8] (a) at (0,0) {SQL adayı üret};
+\node[box,fill=yellow!15] (b) at (0,-1.4) {Programatik ön doğrulama};
+\node[box,fill=yellow!15] (c) at (0,-2.8) {Semantik inceleme};
+\node[box,fill=green!10] (d) at (0,-4.2) {Onaylı sorguyu yeniden doğrula ve yürüt};
+\node[box] (e) at (0,-5.6) {Sonucu ve kanıt bilgilerini döndür};
+\node[box,text width=2.6cm,fill=red!8] (g) at (5,-2.1) {Hata geri bildirimi\\ve bütçe kontrolü};
+\node[box,text width=2.6cm,fill=red!8] (h) at (5,-5.6) {Sınır aşıldıysa\\güvenli durdur};
+\draw[->,thick] (a)--(b);
+\draw[->,thick] (b)--node[left,font=\scriptsize]{Geçerli}(c);
+\draw[->,thick] (c)--node[left,font=\scriptsize]{Kabul}(d);
+\draw[->,thick] (d)--(e);
+\draw[->] (b.east)--(g.north west);
+\draw[->] (c.east)--(g.south west);
+\draw[->] (d.east)--(4,-4.2)--(4,-2.8)--(g.south west);
+\draw[->] (g.north)--(5,0)--node[above,font=\scriptsize]{Yeniden üret}(a.east);
+\draw[->] (g.south)--(h.north);
+\end{tikzpicture}
+\caption{SQL üretiminde sınırlı hata düzeltme ve yeniden deneme akışı (yazarın çizimi).}
+\label{fig:ch6-repair}
+\end{figure}
+
+Yeniden üretimde bir önceki hatanın türü, SQL adayına ilişkin tanısal bilgi ve gerekli düzeltme yönlendirmesi kullanılabilir. Aynı adayın tekrar üretilmesi ayrıca tespit edilir. Bu yaklaşım, modelin daha önce reddedilen aynı sorguyu sınırsız biçimde tekrar önermesini azaltmayı amaçlar.
+
+Uygulama kaynaklarında aday sayısı, toplam üretim çağrısı ve düzeltme için ayrılan süre ayrı sınırlarla kontrol edilmektedir. İncelenen sürümde en fazla üç aday değerlendirme, dört üretim çağrısı ve 45 saniyelik toplam düzeltme bütçesi tanımlanmıştır. Bunlar ölçülen ortalama gecikme veya optimal olduğu deneysel olarak kanıtlanmış değerler değil, kaynak kodda bulunan uygulama ayarlarıdır. Her hata yeniden üretime uygun kabul edilmez; iptal, belirli sistem hataları veya sonuç sınırlarının aşılması durumunda işlem sonlandırılabilir.
+
+Döngünün sınırlandırılması yalnızca çalışma süresi açısından değil, model kullanım maliyeti bakımından da önemlidir. Her üretim ve inceleme çağrısı ayrı çıkarım yükü oluşturabilir. Bu sebeple daha fazla yeniden denemenin her durumda daha iyi olduğu varsayılmamaktadır. Maliyet, doğruluk ve gecikme arasındaki denge Bölüm~11 ve deneysel değerlendirme kapsamında ele alınacaktır.
+
+\subsection{Veritabanı Erişim Güvenliği ve Veri Gizliliği}
+
+SQL üreten bir ajan için veritabanı güvenliğinin yalnızca model talimatlarıyla sağlanması yeterli değildir. Araştırma sisteminde ağ hedefi, bağlantı rolü, şema kataloğu, sorgu doğrulayıcısı ve yürütme bağlamı ayrı güvenlik sınırları olarak kullanılmıştır.
+
+İlk olarak SQL analitik servisi, onaylı hedef ve beklenen veritabanı koşullarını kontrol eder. Bağlantı hesabının geniş yönetim veya yazma ayrıcalıklarına sahip olup olmadığına ilişkin başlangıç denetimleri bulunmaktadır. İzinli kaynakların alan yapısı ve veri tipleri, canlı veritabanı üst verisiyle karşılaştırılır. Bu denetim uygun olmayan yapılandırmaların fark edilmesini amaçlar; tüm olası yanlış yapılandırmaların veya dağıtım ortamlarının bağımsız olarak denetlendiği anlamına gelmez.
+
+SQL doğrulamasından sonra yürütme, PostgreSQL üzerinde salt okunur işlem bağlamında gerçekleştirilir. PostgreSQL'in \texttt{SET TRANSACTION} komutu işlemin salt okunur erişim modunu belirlemeyi desteklemektedir (PostgreSQL Global Development Group, t.y.). Uygulamada ayrıca sorgu zaman aşımı, sonuç satır sayısı ve bayt cinsinden yanıt boyutu sınırları kullanılır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},layer/.style={draw,rounded corners=3pt,align=center,minimum height=.85cm,text width=10.5cm}]
+\node[layer,fill=blue!8] (a) at (0,0) {Ajan isteği ve izinli semantik katalog};
+\node[layer,fill=yellow!12] (b) at (0,-1.15) {AST, sütun kökeni ve ilişki doğrulaması};
+\node[layer,fill=yellow!12] (c) at (0,-2.3) {Onaylı hedef ve kısıtlı veritabanı rolü};
+\node[layer,fill=green!10] (d) at (0,-3.45) {Salt okunur işlem ve yürütme sınırları};
+\node[layer,fill=gray!8] (e) at (0,-4.6) {Sonuç sınıflandırması ve gizlilik katmanına aktarım};
+\draw[->,thick] (a)--(b);
+\draw[->,thick] (b)--(c);
+\draw[->,thick] (c)--(d);
+\draw[->,thick] (d)--(e);
+\end{tikzpicture}
+\caption{SQL analitiğinde birbirini tamamlayan güvenlik sınırları (yazarın çizimi).}
+\label{fig:ch6-security}
+\end{figure}
+
+Kişisel alanların doğrudan projeksiyonu ve uygun olmayan gruplaması sorgu oluşturma aşamasında kontrol edilen risklerdendir. Sorgunun sonuç sütunları, kaynak kökenlerinden türetilen sınıflandırma bilgileriyle ilişkilendirilebilir. Model çağrılarına giden bilgiler mevcut gizlilik katmanına aktarılır; desteklenen durumlarda maskelenmiş parametrelerin yetkili araç yürütmesi için geri çözümlenmesi sağlanır. Erişim kontrolü ile model bağlamında veri maskeleme farklı sorumluluklardır. Maskelemenin varlığı, kullanıcının erişememesi gereken veriye erişmesine izin verildiği anlamına gelmez.
+
+Öte yandan salt okunur bir bağlantı da tek başına veri ifşasını, ağır sorguları veya toplulaştırılmış çıktılardan hassas bilgilerin çıkarılmasını engellemez. Bu nedenle alan kısıtları ve sonuç sınırları ayrı olarak ele alınmıştır. Kurum ve kullanıcı kapsamının bütün veri kaynaklarına doğru biçimde uygulandığının doğrulanması gerekliliği devam etmektedir. Bu bölümde penetrasyon testi, mevzuata tam uyum veya her saldırı biçimine karşı güvenlik garantisi verilmemektedir. Genel veri gizliliği mimarisi Bölüm~10'da daha kapsamlı olarak incelenecektir.
+
+\subsection{Analitik Hesaplamalar, Karşılaştırmalar ve Sonuçların Korunması}
+
+Geliştirilen mimaride SQL sonucu yalnızca bir metin parçası olarak değil, sütunları ve satırları olan yapılandırılmış bir veri nesnesi olarak değerlendirilir. Ölçütlerin toplulaştırılması, filtrelenmesi, sıralanması ve uygun hesaplamaların yürütülmesi mümkün olduğunda veritabanına bırakılır. Yanıt modeli ise elde edilen sonuçları kullanıcının doğal dildeki isteğine göre açıklayabilir.
+
+İki dönemli bir karşılaştırmanın basit örneğinde, ilk dönem değeri $A$, ikinci dönem değeri $B$ olsun. Mutlak değişim ve ilk döneme göre oransal değişim sırasıyla aşağıdaki gibi hesaplanabilir:
+
+\[
+\Delta = B-A,\qquad
+r = 100\frac{B-A}{A}\quad (A\neq 0).
+\]
+
+İlk dönem değeri sıfır olduğunda oransal değişim bu formülle tanımlı değildir. Eksik kayıt, sıfır değer ve bilinmeyen değer de birbirinin yerine kullanılmamalıdır. Ölçütlerin birimleri ve veri kapsamları uyumlu olmadığında sayısal bir sonucun hesaplanabilir olması, karşılaştırmanın anlamlı olduğu anlamına gelmez.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Yalnızca açıklama için oluşturulan sentetik dönem karşılaştırması}
+\label{tab:ch6-synthetic}
+\begin{tabular}{L{0.32\textwidth}rr}
+\toprule
+\textbf{Ölçüt} & \textbf{Dönem A} & \textbf{Dönem B}\\
+\midrule
+Toplam süre (saat) & 100 & 125\\
+\bottomrule
+\end{tabular}
+
+\medskip
+\footnotesize Bu değerler gerçek kurum verisi veya deney sonucu değildir; mutlak fark 25 saat, göreli değişim yüzde 25'tir.
+\end{table}
+
+Analitik sonuçlar ile bunların kapsamına ilişkin bilgi birbirinden ayrı tutulmalıdır. Örneğin yalnızca sınırlı sayıda satır döndüren bir sorgunun sonucundan veri kümesinin tüm gruplarının elde edildiği çıkarılamaz. İncelenen uygulamada sorgu sıralaması, çıktı şekli, uygulanan satır sınırı ve sınıra ulaşılıp ulaşılmadığı hakkında bilgi üretilmektedir. Yürütme kökeni, tamamlanan sorgunun sonucu ve ilgili veritabanı anlık görüntü bilgisiyle ilişkilendirilebilir. Bu kayıtlar verinin ne zaman ve hangi tür işlem sonucu elde edildiğinin anlaşılmasına yardımcı olur; sorgunun iş anlamı bakımından doğruluğunu tek başına ispatlamaz.
+
+Ayrıca bazı sınırlı sorgu biçimleri için semantik sözleşme (\textit{semantic contract}) türetme mekanizması bulunmaktadır. Bu mekanizma, desteklenen toplamsal ölçüt, ayrıntı düzeyi ve bölümleme bilgilerine göre sonuçların daha sonra güvenli biçimde ilişkilendirilmesine yardımcı olacak kimlikler oluşturur. Kodda bu yaklaşımın kapsamı bilinçli olarak dar tutulmuştur: desteklenmeyen AST yapıları geçerli SQL olabilir fakat semantik sözleşme üretmeyebilir. Dolayısıyla her sayısal sonucu başka bir sonuçla güvenli biçimde toplamanın mümkün olduğu varsayılmamaktadır.
+
+Burada ayrıca bir fark bulunmaktadır: aynı sorgudan elde edilen bir satır kümesi, bir tablo veya grafik oluşturmak için kullanılabilir; fakat modelin metin üretimi sırasında yeni satırlar uydurması kabul edilemez. Bu sonuçların kanıt bütünlüğü, çoklu kanıt işleme ve kullanıcıya sunulması ile ilgili ayrıntılar Bölüm~8 ve Bölüm~12'de ele alınacaktır.
+
+\subsection{Kurumsal Denemeler, Değerlendirme Çerçevesi ve Sınırlılıklar}
+
+Semantik analitik yaklaşımı, araştırmacının gerçek bir kurumsal uygulama ortamındaki geliştirme ve denemelerine dayanmaktadır. Yapılandırılmış operasyonel verilerin doğal dil aracılığıyla sorgulanması, dönemler arasında karşılaştırma yapılması ve belirli ölçütlere göre sıralanmış sonuçların sunulması hedeflenmiştir. Araştırmacının işlevsel gözlemlerine göre bazı analitik sorular için beklenen sonuçlar elde edilebilmiştir. Bununla birlikte bağlamın yanlış yorumlanması, bazı sorguların doğrulayıcı veya inceleyici tarafından reddedilmesi, planlayıcının uygun aracı seçememesi ve cevap kapsamının yetersiz kalması gibi sorunlar da gözlemlenmiştir.
+
+Kaynak incelemesinde SQL ajanı, sorgu doğrulayıcısı, farklı detay kaynakları arasında analitik işlemler, gruplama gerilemeleri ve kanıt birleştirme ile ilgili test dosyaları görülmüştür. Bu inceleme sırasında söz konusu testler yeniden çalıştırılmamıştır. Bu nedenle test dosyalarının varlığı geçirilmiş test sayısı veya başarım oranı olarak raporlanmamaktadır. Deneysel sonuçların sunulabilmesi için beklenen sorgular ve sonuçlar ile yürütme kayıtları birlikte değerlendirilmelidir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Semantik analitik bileşeni için değerlendirme senaryoları ve referans ölçütleri}
+\label{tab:ch6-evaluation}
+\begin{tabular}{L{0.29\textwidth}L{0.62\textwidth}}
+\toprule
+\textbf{Senaryo} & \textbf{Beklenen doğrulama}\\
+\midrule
+Tek dönemli toplam & Bağımsız referans sorgusuyla aynı kapsam ve ölçüt.\\
+Dönem karşılaştırması & Her iki dönemin doğru filtrelenmesi; fark ve oran tutarlılığı.\\
+İlk N grup & Uygun ölçüte göre sıralama, istenen kayıt sayısı ve eşit değerlerin doğru yorumu.\\
+Çok tablolı analiz & Birleştirme kardinalitesi ve çift sayım kontrolü.\\
+Desteklenmeyen soru & Olmayan ölçüt veya ilişkinin uydurulmaması; uygun yetersizlik bildirimi.\\
+Yetkisiz alan veya kaynak & Sorgunun yürütülmeden reddedilmesi.\\
+Boş / sınırlı sonuç & Boş veri ile sıfırın ayrılması; sonuç kapsamının doğru ifade edilmesi.\\
+Hatalı ilk aday & Düzeltilebilir hatada sınırlı yeniden üretim; bütçe aşımında durma.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:ch6-evaluation}'daki örnekler tamamlanmış ölçüm sonuçları değil, deney tasarımında kullanılabilecek doğrulama senaryolarıdır. Gerçek sorgu doğruluğunu ölçmek için aynı veri anlık görüntüsünde bağımsız doğrulanmış referans sorguları kullanılmalıdır. İlk adayın kabul oranı, tamamlanan isteklerin doğru sonuç oranı, tekrar sayısı, toplam model kullanımı ve uçtan uca gecikme ayrı değişkenler olarak kayıt altına alınabilir. Güvenlik testleri de kabul edilmesi gereken sorgular ile reddedilmesi gereken sorguları birbirinden ayırmalıdır. Bu ölçümlerin sayısal sonuçları mevcut kayıtlarla doğrulandığında Bölüm~13'te sunulabilir.
+
+Mevcut çözümün temel sınırları aşağıdaki gibi özetlenebilir:
+
+\begin{itemize}
+\item Şema ve iş bağlamı önceden tanımlanmaktadır; yeni bir veri kaynağı için onaylı tanımların geliştirilmesi gerekebilir.
+\item Yapısal olarak geçerli SQL'in semantik açıdan doğru olduğu garanti edilemez. Model tabanlı inceleme yanlış kabul veya ret kararları verebilir.
+\item Birden fazla kaynağın ilişkilendirilmesinde kardinalite, dönem kapsamı ve ölçüt uyumu bulunmadığında analitik sonuç üretilemeyebilir.
+\item Sınırlı yeniden üretim bazı istekleri başarısız bırakabilir; sınırsız yeniden deneme ise kaynak tüketimini ve gecikmeyi artırabilir.
+\item Veri erişim ve sonuç sınırları, geniş kapsamlı analitik sorularda eksik kanıta yol açabilir. Bu durumun cevapta doğru biçimde açıklanması gerekir.
+\end{itemize}
+
+Bu bölümün mühendislik katkısı, doğal dildeki veritabanı isteğini doğrudan çalıştırılan serbest bir SQL ifadesi olarak görmek yerine, izinli semantik bilgi, programatik doğrulama, model tabanlı inceleme, sınırlı hata düzeltme ve kısıtlı yürütme aşamalarını bir araya getirmesidir. Bu bileşenler RAG ve MCP araçlarıyla ortak ajan mimarisinde kullanılabilmekte, farklı kaynak türleri arasındaki görev dağılımını daha önemli hâle getirmektedir. Bir sonraki bölümde planlama, yönlendirme ve modelden bağımsız ajan orkestrasyonunun bu bileşenleri nasıl bir araya getirdiği açıklanacaktır.

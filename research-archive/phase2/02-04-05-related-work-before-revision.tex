@@ -1,0 +1,79 @@
+\subsection{Benzer Akademik Çalışmalar}
+
+RAG ve ilişkili alanlarda yapılan akademik çalışmalar, bu tezin kuramsal ve yöntemsel temelini oluşturmaktadır. Lewis ve arkadaşları [2020], RAG kavramını parametrik bellek ile parametrik olmayan bellek birleşimi olarak tanımlamış ve bilgi yoğun NLP görevlerinde retrieval destekli üretimin etkili olduğunu göstermiştir. Bu çalışma, RAG literatürünün temel referanslarından biridir. Karpukhin ve arkadaşları [2020], Dense Passage Retrieval yaklaşımıyla soru-cevap görevlerinde yoğun vektör temsillerinin klasik sparse retrieval yöntemlerine güçlü bir alternatif oluşturabileceğini göstermiştir.
+
+Guu ve arkadaşları [2020], retrieval destekli dil modelleme yaklaşımıyla dil modelinin dış metin parçalarından yararlanmasını incelemiştir. Izacard ve Grave [2021], Fusion-in-Decoder yaklaşımıyla birden fazla geri getirilen pasajın üretici model içinde birleştirilmesini önermiştir. Borgeaud ve arkadaşları [2022], RETRO mimarisiyle büyük dil modellerinin retrieval mekanizmalarıyla ölçeklenebilir biçimde desteklenebileceğini ortaya koymuştur. Shuster ve arkadaşları [2021], internet destekli diyalog sistemlerinde retrieval kullanımının bilgi doğruluğu açısından önemini tartışmıştır.
+
+RAG sistemlerinin güncel durumunu değerlendiren Gao ve arkadaşları [2023], retrieval, generation ve augmentation aşamalarını kapsayan kapsamlı bir sınıflandırma sunmuştur. Ji ve arkadaşları [2023], doğal dil üretiminde halüsinasyon sorununu sistematik olarak incelemiş ve kaynak destekli yaklaşımların önemini vurgulamıştır. Reimers ve Gurevych [2019], Sentence-BERT modeliyle cümle düzeyinde semantik benzerlik hesaplamasını verimli hâle getirmiştir. Devlin ve arkadaşları [2019], BERT modeliyle bağlamsal dil temsillerinin NLP görevlerinde büyük ilerleme sağladığını göstermiştir.
+
+Aşağıdaki tablo, literatürdeki temel çalışmaların bu tez açısından önemini özetlemektedir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{RAG ve ilişkili alanlarda temel akademik çalışmalar}
+\begin{tabular}{L{0.22\textwidth}L{0.28\textwidth}L{0.38\textwidth}}
+\toprule
+\textbf{Çalışma} & \textbf{Odak Noktası} & \textbf{Bu Tez Açısından Önemi} \\
+\midrule
+Lewis vd. [2020] & RAG mimarisi & Retrieval ve üretimi birleştiren temel yaklaşımı tanımlar. \\
+Karpukhin vd. [2020] & Dense Passage Retrieval & Semantik geri getirmenin soru-cevap görevlerindeki rolünü açıklar. \\
+Guu vd. [2020] & Retrieval destekli dil modelleme & Dış metin belleğinin dil modeline entegrasyonunu gösterir. \\
+Izacard ve Grave [2021] & Fusion-in-Decoder & Çoklu pasaj kullanımının cevap üretimine etkisini tartışır. \\
+Borgeaud vd. [2022] & RETRO & Büyük modellerde retrieval destekli ölçeklenebilirliği ele alır. \\
+Shuster vd. [2021] & Web destekli diyalog & Kaynaklı cevap üretiminin doğruluk üzerindeki etkisini inceler. \\
+Gao vd. [2023] & RAG literatür incelemesi & RAG bileşenleri için güncel sınıflandırma sağlar. \\
+Ji vd. [2023] & Halüsinasyon & Üretici modellerde güvenilirlik sorununu analiz eder. \\
+Reimers ve Gurevych [2019] & Sentence-BERT & Cümle embedding temsillerinin önemini gösterir. \\
+Devlin vd. [2019] & BERT & Bağlamsal dil temsillerinin NLP başarımını artırdığını gösterir. \\
+\bottomrule
+\end{tabular}
+\end{table}
+\normalsize
+
+Bu çalışmalar birlikte değerlendirildiğinde, RAG sistemlerinin başarısının yalnızca büyük dil modeli seçimine indirgenemeyeceği görülmektedir. Doküman temsili, retrieval kalitesi, pasaj birleştirme, istem tasarımı, halüsinasyon kontrolü ve değerlendirme metrikleri bütüncül biçimde ele alınmalıdır. Bu tez, söz konusu literatürü doküman tabanlı Türkçe soru-cevap sistemi tasarımı bağlamında uygulamalı bir çerçeveye dönüştürmeyi amaçlamaktadır.
+
+\subsection{2024-2026 Dönemindeki Güncel RAG Çalışmalarının Karşılaştırılması}
+
+Son yıllarda RAG mimarileri, klasik retrieval ve üretim hattının ötesine geçerek öz değerlendirme, düzeltici geri getirme, bilgi grafı kullanımı, hiyerarşik indeksleme ve ajan tabanlı karar verme gibi yeni bileşenlerle genişletilmiştir. Bu gelişmeler, özellikle uzun doküman koleksiyonları, çok adımlı araştırma soruları ve kaynak doğrulama gerektiren akademik kullanım senaryoları için önem taşımaktadır. Tablo~\ref{tab:modern_rag_studies}, 2024--2026 döneminde öne çıkan güncel RAG yaklaşımlarını yöntem, güçlü yön ve sınırlılık açısından karşılaştırmalı biçimde özetlemektedir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{2024-2026 Dönemindeki Güncel RAG Çalışmaları}
+\label{tab:modern_rag_studies}
+\begin{tabular}{|L{0.17\textwidth}|L{0.08\textwidth}|L{0.18\textwidth}|L{0.25\textwidth}|L{0.18\textwidth}|}
+\hline
+\textbf{Çalışma} & \textbf{Yıl} & \textbf{Yöntem} & \textbf{Güçlü Yön} & \textbf{Sınırlılık} \\
+\hline
+Lewis et al. & 2020 & Classic RAG & Retrieval + Generation & Basit retrieval \\
+\hline
+Self-RAG & 2024 & Self Reflection & Daha güvenilir cevaplar & Daha maliyetli \\
+\hline
+CRAG & 2024 & Corrective Retrieval & Hatalı retrieval düzeltme & Ek işlem yükü \\
+\hline
+GraphRAG & 2024 & Knowledge Graph & Karmaşık ilişkileri yakalama & Kurulum karmaşık \\
+\hline
+RAPTOR & 2024 & Recursive Retrieval & Uzun dokümanlarda başarılı & İndeksleme maliyeti \\
+\hline
+Agentic RAG & 2025 & Multi-Agent & Dinamik karar verme & Yüksek hesaplama \\
+\hline
+HyDE & 2023 & Hypothetical Docs & Daha iyi retrieval & Tahmin hataları \\
+\hline
+Hybrid Search & 2024 & BM25 + Dense & Precision + Recall & Ayarlama zorluğu \\
+\hline
+\end{tabular}
+\end{table}
+
+\normalsize
+\textbf{Bölüm 2 için önerilen şekil ve tablolar:}
+\begin{itemize}
+    \item \textbf{Şekil 2.1:} Yapay zeka, makine öğrenmesi, derin öğrenme, NLP, LLM ve RAG arasındaki hiyerarşik ilişkiyi gösteren kavramsal diyagram.
+    \item \textbf{Tablo 2.1:} GPT, Llama, Claude ve Gemini model ailelerinin açıklık, dağıtım, maliyet, bağlam kapasitesi ve RAG uygunluğu açısından karşılaştırılması.
+    \item \textbf{Tablo 2.2:} RAG literatüründeki temel çalışmaların yöntem, katkı ve sınırlılık açısından özetlenmesi.
+\end{itemize}
+
+
+
+% Doğrulanamayan ve derlenen kaynakçadan çıkarılan eski kayıt:
+%     \item Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., \& Cao, Y. (2025). Agentic Retrieval-Augmented Generation: A multi-agent approach. \textit{Journal of Artificial Intelligence Research}, 80, 245--278.

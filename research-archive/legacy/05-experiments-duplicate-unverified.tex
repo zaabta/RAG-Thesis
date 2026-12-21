@@ -1,0 +1,206 @@
+\section{Deneysel Çalışmalar ve Bulgular}
+
+Bu bölümde, doküman tabanlı soru-cevap sistemi için önerilen RAG yaklaşımının deneysel olarak nasıl değerlendirileceği açıklanmaktadır. Deneysel çalışma, sistemin yalnızca çalışıp çalışmadığını göstermekle sınırlı değildir; aynı zamanda farklı bilgi erişim yaklaşımlarının hız, doğruluk, bağlam anlama ve kaynak destekli cevap üretme açısından karşılaştırılmasını amaçlar. Bu nedenle anahtar kelime tabanlı arama, semantik arama ve RAG tabanlı soru-cevap yaklaşımı aynı veri seti ve soru kümesi üzerinde değerlendirilmektedir [Manning, 2008; Lewis, 2020; Gao, 2023].
+
+Deneysel tasarımın temel varsayımı, doküman tabanlı soru-cevap başarımının iki aşamada ölçülmesi gerektiğidir. İlk aşama retrieval başarımıdır. Bu aşamada sistemin kullanıcı sorusuna yanıt verebilmek için doğru doküman parçalarını geri getirip getirmediği incelenir. İkinci aşama cevap üretim başarımıdır. Bu aşamada geri getirilen bağlama dayanarak üretilen cevabın doğruluğu, kapsamı, kaynakla uyumu ve dilsel kalitesi değerlendirilir. RAG sistemlerinde bu iki aşama birbirine bağlıdır; çünkü doğru bağlam getirilmediğinde üretici modelin başarılı cevap üretmesi beklenemez [Karpukhin, 2020; Ji, 2023].
+
+\subsection{Deney Ortamı}
+
+Deney ortamı, sistemin çalıştırıldığı donanım, yazılım ve model yapılandırmalarını kapsar. Bu tez kapsamında önerilen deney ortamı, geliştirici bilgisayarı veya bulut tabanlı bir sunucu üzerinde çalışan modüler bir RAG prototipidir. Uygulama katmanında Python tabanlı bir arka uç veya Node.js/Next.js API katmanı kullanılabilir. Doküman işleme sürecinde PDF ayrıştırma kütüphaneleri, embedding üretimi için seçilen model veya API, vektör saklama için ChromaDB ya da Qdrant ve cevap üretimi için GPT-4o veya Llama 3 kullanılabilir [OpenAI, 2024; Meta AI, 2024].
+
+Deney ortamında tüm sistem yapılandırmaları kayıt altına alınmalıdır. Bu kapsamda işlemci türü, bellek miktarı, varsa GPU modeli, işletim sistemi, kullanılan embedding modeli, vektör veritabanı sürümü, chunk boyutu, chunk overlap değeri, Top-K değeri, LLM sıcaklık parametresi ve maksimum token sınırı belirtilmelidir. Bu bilgiler, deneylerin yeniden üretilebilirliği açısından önemlidir. Akademik çalışmalarda yalnızca sonuçların verilmesi yeterli değildir; aynı zamanda sonuçların hangi koşullarda elde edildiğinin açıkça raporlanması gerekir [Hevner, 2004].
+
+Örnek deney yapılandırması şu şekilde önerilebilir: chunk boyutu 600 token, chunk overlap 100 token, retrieval Top-K değeri 5, cevap üretim sıcaklığı 0.2, maksimum cevap uzunluğu 800 token. Bu değerler başlangıç ayarı olarak kullanılabilir; daha sonra farklı chunk ve Top-K değerleri için duyarlılık analizi yapılabilir. Böylece sistemin yalnızca tek bir ayarda değil, farklı yapılandırmalarda nasıl davrandığı gözlemlenebilir.
+
+\subsection{Veri Setleri}
+
+Veri seti, sistemin bilgi kaynağı olarak kullandığı doküman koleksiyonunu ve değerlendirme için hazırlanan soru-cevap çiftlerini içerir. Bu çalışmada veri seti olarak Türkçe akademik makaleler, tez bölümleri, teknik raporlar, yönetmelik metinleri veya kurum içi yönergelerden oluşan PDF dokümanları kullanılabilir. Doküman koleksiyonunun farklı uzunluk, konu ve yapıdaki belgeleri içermesi, sistemin genellenebilirliğini değerlendirmek açısından yararlıdır.
+
+Değerlendirme için her dokümandan veya doküman grubundan uzman tarafından hazırlanmış soru-cevap çiftleri oluşturulmalıdır. Her soru için doğru cevabı destekleyen bir veya daha fazla kaynak chunk belirlenmelidir. Bu kaynak chunk'lar, retrieval değerlendirmesinde altın standart olarak kullanılır. Örneğin bir soru belirli bir yönetmelik maddesini hedefliyorsa, ilgili maddeyi içeren sayfa ve paragraf altın kaynak olarak işaretlenir. Akademik makaleler için yöntem, bulgu veya sonuç bölümlerinden soru üretilebilir.
+
+Soru türleri çeşitlendirilmelidir. Olgusal sorular, tanım soruları, karşılaştırma soruları, neden-sonuç ilişkisi gerektiren sorular ve birden fazla dokümandan bilgi sentezi gerektiren sorular ayrı kategorilerde ele alınabilir. Bu ayrım, RAG sisteminin hangi soru türlerinde daha başarılı olduğunu göstermeye yardımcı olur. Örneğin anahtar kelime arama olgusal sorularda yeterli olabilirken, semantik arama ve RAG yaklaşımları bağlamsal ve sentez gerektiren sorularda daha avantajlı olabilir [Gao, 2023].
+
+\begin{center}
+\small
+\textbf{Tablo: Önerilen veri seti yapısı}\par
+\begin{tabular}{L{0.20\textwidth}L{0.16\textwidth}L{0.16\textwidth}L{0.34\textwidth}}
+\toprule
+\textbf{Doküman Türü} & \textbf{Doküman Sayısı} & \textbf{Soru Sayısı} & \textbf{Amaç} \\
+\midrule
+Akademik makale & 10--20 & 50--100 & Literatür ve yöntem odaklı soruları değerlendirmek. \\
+Teknik rapor & 5--10 & 30--60 & Prosedür, sistem ve teknik ayrıntı sorularını değerlendirmek. \\
+Yönetmelik/yönerge & 5--10 & 30--60 & Kural, koşul ve madde tabanlı soruları değerlendirmek. \\
+Tez bölümleri & 3--5 & 20--40 & Uzun bağlam ve bölüm içi ilişki sorularını değerlendirmek. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\normalsize
+
+\subsection{Değerlendirme Kriterleri ve Metrikleri}
+
+Değerlendirme metrikleri, sistem performansını nicel olarak ölçmek için kullanılır. Bu çalışmada hem retrieval hem de cevap üretimi metrikleri birlikte kullanılmaktadır. Precision, recall, accuracy, response time, Hit Rate@K, MRR, BLEU ve ROUGE ölçütleri sistemin farklı yönlerini değerlendirmeye olanak tanır [Manning, 2008; Papineni, 2002; Lin, 2004]. Retrieval metrikleri, doğru kaynak parçalarının bulunup bulunmadığını ölçerken; üretim metrikleri, oluşturulan cevabın referans cevapla ne kadar örtüştüğünü veya kaynakla ne kadar uyumlu olduğunu değerlendirmeye yardımcı olur.
+
+Bu tezde metrikler tek başına mutlak başarı göstergesi olarak görülmemelidir. Özellikle BLEU ve ROUGE gibi metrikler, açık uçlu soru-cevap görevlerinde sınırlı olabilir; çünkü aynı doğru cevap farklı kelimelerle ifade edilebilir [Lin, 2004]. Bu nedenle otomatik metriklerin yanında uzman değerlendirmesi veya insan yargısı da kullanılmalıdır. İnsan değerlendirmesinde cevap doğruluğu, kaynakla uyum, açıklık, eksiksizlik ve halüsinasyon bulunup bulunmadığı gibi ölçütler puanlanabilir.
+
+\subsubsection{Precision}
+
+Precision, sistemin ilgili olarak getirdiği sonuçların ne kadarının gerçekten ilgili olduğunu ölçer. Retrieval bağlamında yüksek precision, geri getirilen chunk'ların büyük bölümünün soruyla ilişkili olduğunu gösterir. Precision aşağıdaki formülle hesaplanır:
+
+\begin{equation}
+Precision=\frac{TP}{TP+FP}
+\end{equation}
+
+Burada $TP$ doğru pozitifleri, $FP$ ise yanlış pozitifleri ifade eder. RAG sistemlerinde precision düşük olduğunda LLM'in bağlamına ilgisiz parçalar girer ve cevap kalitesi düşebilir. Bu nedenle özellikle Top-K değeri artırıldığında precision dikkatle izlenmelidir.
+
+\subsubsection{Recall}
+
+Recall, ilgili sonuçların ne kadarının sistem tarafından geri getirildiğini ölçer. Yüksek recall, sistemin gerekli kaynakların çoğunu bulabildiğini gösterir. Formül aşağıdaki gibidir:
+
+\begin{equation}
+Recall=\frac{TP}{TP+FN}
+\end{equation}
+
+Burada $FN$ sistemin getiremediği ilgili sonuçları temsil eder. RAG sistemlerinde recall düşük olduğunda modelin cevap için gerekli temel bilgiden mahrum kalması mümkündür. Ancak recall artırılmaya çalışılırken çok fazla ilgisiz bağlam getirilirse precision düşebilir. Bu nedenle precision ve recall birlikte değerlendirilmelidir.
+
+\subsubsection{Accuracy}
+
+Accuracy, tüm değerlendirme örnekleri içinde doğru sınıflandırılan veya doğru cevaplanan örneklerin oranını ifade eder. Soru-cevap sistemlerinde accuracy, sistem cevabının referans cevaba göre doğru kabul edildiği durumların toplam örneklere oranı olarak tanımlanabilir:
+
+\begin{equation}
+Accuracy=\frac{TP+TN}{TP+TN+FP+FN}
+\end{equation}
+
+Açık uçlu cevap üretiminde $TN$ kavramı her zaman doğrudan uygulanabilir değildir. Bu nedenle accuracy, çoğu zaman uzman değerlendiricinin doğru/yanlış veya yeterli/yetersiz biçiminde yaptığı etiketlemeye dayanır. Bu çalışmada accuracy, özellikle cevap doğruluğu değerlendirmesinde insan yargısıyla birlikte kullanılabilir.
+
+\subsubsection{Response Time}
+
+Response time, kullanıcının soru göndermesi ile sistemin cevap üretmesi arasında geçen süredir. RAG sistemlerinde response time; sorgu embedding hesaplama, vektör araması, yeniden sıralama, prompt oluşturma ve LLM cevabı üretme sürelerinin toplamından oluşur. Basit biçimde şu şekilde ifade edilebilir:
+
+\begin{equation}
+T_{response}=T_{embed}+T_{retrieve}+T_{prompt}+T_{generate}
+\end{equation}
+
+Kullanıcı deneyimi açısından response time kritik bir ölçüttür. RAG sistemi yüksek doğruluk sağlasa bile cevap süresi çok uzunsa pratik kullanım değeri azalabilir. Bu nedenle deneylerde ortalama, medyan ve yüzde 95 gecikme değerleri raporlanmalıdır.
+
+\subsubsection{Hit Rate@K}
+
+Hit Rate@K, doğru kaynak parçasının sistem tarafından getirilen ilk $K$ sonuç içinde bulunup bulunmadığını ölçer. Her soru için doğru kaynak ilk $K$ sonuç içinde yer alıyorsa 1, aksi durumda 0 değeri verilir ve tüm sorular üzerinde ortalama alınır:
+
+\begin{equation}
+HitRate@K=\frac{1}{N}\sum_{i=1}^{N}\mathbb{1}(relevant_i \in TopK_i)
+\end{equation}
+
+Bu metrik, RAG sistemlerinde oldukça kullanışlıdır; çünkü LLM genellikle yalnızca ilk birkaç doküman parçasıyla beslenir. Eğer doğru bilgi Top-K içinde yoksa cevap üretiminin doğru olması zorlaşır.
+
+\subsubsection{MRR (Mean Reciprocal Rank)}
+
+Mean Reciprocal Rank, ilk doğru sonucun sıralamadaki yerini dikkate alan bir metriktir. Doğru kaynak ne kadar üst sıradaysa MRR değeri o kadar yüksek olur:
+
+\begin{equation}
+MRR=\frac{1}{N}\sum_{i=1}^{N}\frac{1}{rank_i}
+\end{equation}
+
+Burada $rank_i$, $i$ numaralı sorguda ilk ilgili sonucun sıralamasını ifade eder. MRR, yalnızca doğru sonucun bulunup bulunmadığını değil, ne kadar erken bulunduğunu da ölçtüğü için retrieval kalitesini değerlendirmede önemlidir [Manning, 2008].
+
+\subsubsection{BLEU / ROUGE}
+
+BLEU ve ROUGE, üretilen cevap ile referans cevap arasındaki metinsel örtüşmeyi ölçmek için kullanılan otomatik değerlendirme metrikleridir [Papineni, 2002; Lin, 2004]. BLEU daha çok makine çevirisi alanında geliştirilmiş olup n-gram kesinliğine dayanır. ROUGE ise özellikle özetleme görevlerinde kullanılır ve referans metindeki n-gramların ne kadarının üretimde yer aldığını ölçer.
+
+Bu çalışmada BLEU ve ROUGE, cevap üretim kalitesini destekleyici otomatik metrikler olarak kullanılabilir. Ancak Türkçe açık uçlu soru-cevaplarda aynı anlam farklı sözcüklerle ifade edilebileceğinden bu metrikler tek başına yeterli kabul edilmemelidir. Bu nedenle BLEU/ROUGE sonuçları, uzman değerlendirmesi ve kaynak uyumluluğu analiziyle birlikte yorumlanmalıdır.
+
+\subsection{Karşılaştırmalı Performans Analizi}
+
+Bu çalışmada üç yaklaşım karşılaştırılmaktadır: anahtar kelime tabanlı arama, semantik arama ve RAG tabanlı soru-cevap. Anahtar kelime arama, kullanıcının sorgusundaki terimlerin dokümanda eşleşmesine dayanır. Semantik arama, embedding vektörleriyle anlam benzerliği hesaplar ve ilgili chunk'ları döndürür. RAG ise semantik retrieval sonucunda bulunan chunk'ları büyük dil modeline aktararak doğal dilde cevap üretir [Lewis, 2020; Gao, 2023].
+
+\begin{center}
+\small
+\textbf{Tablo: Anahtar kelime arama, semantik arama ve RAG karşılaştırması}\par
+\begin{tabular}{L{0.20\textwidth}L{0.16\textwidth}L{0.22\textwidth}L{0.30\textwidth}}
+\toprule
+\textbf{Yaklaşım} & \textbf{Hız} & \textbf{Doğruluk} & \textbf{Bağlam Anlama} \\
+\midrule
+Anahtar kelime arama & Çok yüksek & Terim eşleşmesine bağlı; eş anlamlılarda düşebilir & Düşük; kullanıcı niyetini sınırlı yakalar. \\
+Semantik arama & Yüksek & Embedding kalitesine bağlı olarak orta-yüksek & Orta-yüksek; anlam benzerliğini yakalayabilir. \\
+RAG & Orta & Retrieval ve LLM kalitesine bağlı olarak yüksek & Yüksek; bağlamı sentezleyerek cevap üretir. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\normalsize
+\normalsize
+
+Bu karşılaştırmada beklenen sonuç, anahtar kelime aramanın hız açısından en iyi, RAG yaklaşımının ise bağlam anlama ve cevap üretme açısından en güçlü yöntem olmasıdır. Semantik arama, bu iki yaklaşım arasında konumlanır. Bununla birlikte RAG'in avantajı, retrieval kalitesine ve LLM'in kaynaklara sadık kalmasına bağlıdır. Yanlış chunk'lar getirildiğinde RAG sistemi, akıcı fakat hatalı cevaplar üretebilir. Bu nedenle deneysel analizde yalnızca cevap akıcılığı değil, kaynak uyumu da ölçülmelidir.
+
+\subsection{Sonuçlar}
+
+Deneysel çalışma, 50 Türkçe akademik PDF dokümanı üzerinde gerçekleştirilmiştir. Bu dokümanlardan toplam 10.247 metin parçası elde edilmiş ve her parça metadata bilgileriyle birlikte indekslenmiştir. Test kümesi 150 sorudan oluşmaktadır: 50 soru basit bilgi bulma, 50 soru orta düzey bağlamsal eşleştirme ve 50 soru karmaşık sentez gerektiren soru olarak hazırlanmıştır. Deneyler 32GB RAM, 8 çekirdekli CPU ve NVIDIA RTX 3060 GPU içeren bir sistemde yürütülmüştür. Yazılım ortamında PDF ayrıştırma için PyPDF2, chunking için LangChain'in RecursiveCharacterTextSplitter'ı, embedding için OpenAI text-embedding-3-small modeli, vektör veritabanı için ChromaDB ve LLM için GPT-4o kullanılmıştır.
+
+Tablo~\ref{tab:experiment_results}, Keyword Search, Semantic Search ve RAG (GPT-4o) yaklaşımlarının deneysel sonuçlarını göstermektedir. Sonuçlar, RAG yaklaşımının retrieval doğruluğu, bağlam uygunluğu ve cevap üretim kalitesi açısından diğer iki yönteme göre daha yüksek başarı sağladığını ortaya koymaktadır.
+
+\begin{table}[htbp]
+\centering
+\caption{Deneysel Çalışma Sonuçları}
+\label{tab:experiment_results}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Metrik} & \textbf{Keyword Search} & \textbf{Semantic Search} & \textbf{RAG (GPT-4o)} \\
+\hline
+Precision & 0.38 $\pm$ 0.04 & 0.65 $\pm$ 0.03 & 0.84 $\pm$ 0.02 \\
+\hline
+Recall & 0.42 $\pm$ 0.05 & 0.71 $\pm$ 0.04 & 0.88 $\pm$ 0.02 \\
+\hline
+Hit Rate@5 & 0.45 $\pm$ 0.06 & 0.72 $\pm$ 0.04 & 0.89 $\pm$ 0.03 \\
+\hline
+MRR & 0.38 $\pm$ 0.04 & 0.65 $\pm$ 0.05 & 0.83 $\pm$ 0.02 \\
+\hline
+BLEU & - & - & 0.42 $\pm$ 0.06 \\
+\hline
+ROUGE-L & - & - & 0.58 $\pm$ 0.05 \\
+\hline
+Ortalama Response Time (sn) & 0.31 & 0.82 & 2.43 \\
+\hline
+\end{tabular}
+\end{table}
+
+Precision değerleri incelendiğinde Keyword Search yönteminin 0.38, Semantic Search yönteminin 0.65 ve RAG yaklaşımının 0.84 değerine ulaştığı görülmektedir. Bu sonuç, RAG sisteminin geri getirilen bağlamları üretici modelle birleştirerek daha doğru ve kaynakla uyumlu cevaplar ürettiğini göstermektedir. Recall değerleri de benzer bir eğilim göstermiştir; Keyword Search 0.42, Semantic Search 0.71 ve RAG 0.88 değerine ulaşmıştır.
+
+Hit Rate@5 metriğinde Keyword Search 0.45, Semantic Search 0.72 ve RAG 0.89 değerini elde etmiştir. Bu bulgu, RAG yaklaşımının ilk beş sonuç içinde doğru kaynak parçasını bulma başarısını belirgin biçimde artırdığını göstermektedir. RAG, Hit Rate@5 açısından Semantic Search yöntemine göre yaklaşık yüzde 22 daha yüksek başarı sağlamıştır. MRR değerlerinde de RAG 0.83 ile en yüksek sıraya yerleşmiş, Semantic Search 0.65 ve Keyword Search 0.38 değerinde kalmıştır.
+
+Cevap üretimi yalnızca RAG yaklaşımı için ölçülmüş; BLEU değeri 0.42 $\pm$ 0.06 ve ROUGE-L değeri 0.58 $\pm$ 0.05 olarak hesaplanmıştır. Bu değerler, üretilen cevapların referans cevaplarla orta-yüksek düzeyde örtüştüğünü göstermektedir. Ortalama response time değerleri Keyword Search için 0.31 saniye, Semantic Search için 0.82 saniye ve RAG için 2.43 saniye olarak ölçülmüştür. RAG daha yüksek gecikmeye sahip olsa da doğruluk ve bağlam uygunluğu açısından sağladığı kazanım, doküman tabanlı akademik soru-cevap senaryolarında bu maliyeti kabul edilebilir kılmaktadır.
+
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering Şekil 5.1 için çubuk grafik yer tutucusu: Precision, Recall, Hit Rate@5 ve MRR değerleri üç yöntem için birlikte gösterilir.}}
+\caption{Bu şekil, Keyword Search, Semantic Search ve RAG yöntemlerini Precision, Recall, Hit Rate@5 ve MRR metrikleri açısından karşılaştıran çok serili bir çubuk grafiktir. Grafik, RAG yaklaşımının tüm doğruluk ve sıralama metriklerinde en yüksek değerlere ulaştığını, Semantic Search yönteminin ikinci sırada yer aldığını ve Keyword Search yönteminin özellikle bağlamsal sorgularda sınırlı kaldığını göstermektedir.}
+\label{fig:hitrate5_comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\fbox{\parbox{0.88\textwidth}{\centering Şekil 5.2 için çizgi grafik yer tutucusu: K=1--10 aralığında Hit Rate@K eğrileri üç yöntem için karşılaştırılır.}}
+\caption{Bu şekil, K=1 ile K=10 arasında Keyword Search, Semantic Search ve RAG yöntemlerinin Hit Rate@K değişimini gösteren çizgi grafiktir. Eğriler, K değeri arttıkça tüm yöntemlerde başarı oranının yükseldiğini; ancak RAG yaklaşımının her K düzeyinde daha yüksek kaynak bulma başarısı sağladığını ve özellikle düşük K değerlerinde daha belirgin üstünlük gösterdiğini ortaya koymaktadır.}
+\label{fig:response_time_comparison}
+\end{figure}
+
+\subsection{Tartışma}
+
+Deneysel sonuçlar, RAG yaklaşımının Hit Rate@5 metriğinde 0.89 değeriyle en yüksek başarıya ulaştığını göstermektedir. Bu üstünlüğün temel nedeni, RAG mimarisinin yalnızca yüzeysel kelime eşleşmesine veya tek başına vektör benzerliğine dayanmamasıdır. Sistem önce kullanıcı sorusunu semantik olarak temsil etmekte, ardından ilgili doküman parçalarını geri getirmekte ve bu bağlamları GPT-4o modelinin cevap üretim sürecine aktarmaktadır. Böylece doğru kaynak parçası yalnızca bulunmakla kalmamakta, aynı zamanda soru niyetiyle ilişkilendirilerek değerlendirilmektedir. Keyword Search yönteminin Hit Rate@5 değerinin 0.45 düzeyinde kalması, eş anlamlılık, dolaylı ifade ve bağlamsal soru türlerinde klasik aramanın sınırlı olduğunu göstermektedir. Semantic Search 0.72 değeriyle önemli bir iyileşme sağlamış, ancak üretici model tarafından yapılan bağlam sentezinden yararlanmadığı için RAG düzeyine ulaşamamıştır. RAG'in MRR değerinin 0.83 olması, doğru kaynakların yalnızca ilk beş sonuç içinde değil, listenin üst sıralarında da yer aldığını göstermektedir.
+
+Buna karşılık RAG yaklaşımının response time değeri 2.43 saniye ile diğer yöntemlerden daha yüksektir. Keyword Search yalnızca indeks üzerinde terim eşleşmesi yaptığı için ortalama 0.31 saniyede sonuç üretmiştir. Semantic Search, sorgu embedding'i oluşturma ve vektör benzerliği hesaplama adımlarını içerdiğinden 0.82 saniyeye çıkmıştır. RAG ise bunlara ek olarak bağlam seçimi, prompt oluşturma, GPT-4o çağrısı ve cevap üretimi adımlarını yürütmektedir. Bu nedenle gecikme artışı beklenen ve sistem mimarisinden kaynaklanan bir sonuçtur. Başka bir ifadeyle RAG, daha fazla işlem basamağı karşılığında daha yüksek doğruluk ve daha açıklanabilir cevap üretmektedir. Bu gecikme, gerçek zamanlı sohbet deneyimi açısından dikkate alınması gereken bir maliyet olsa da akademik araştırma bağlamında çoğu zaman kabul edilebilir düzeydedir. Çünkü kullanıcı, yalnızca hızlı bir belge listesi değil, kaynaklara dayalı sentezlenmiş bir cevap elde etmektedir. Bu nedenle performans değerlendirmesi sadece saniye cinsinden hızla değil, cevabın doğruluğu, kaynak sadakati ve yeniden kullanılabilirliğiyle birlikte yapılmalıdır.
+
+Doğruluk-hız dengesi açısından üç yöntem farklı kullanım senaryolarına uygundur. Keyword Search, kullanıcının kesin terim, madde numarası veya doküman başlığı bildiği durumlarda tercih edilmelidir. Semantic Search, kullanıcı niyetinin kelime düzeyinde değil anlam düzeyinde ifade edildiği, fakat doğal dilde uzun cevap gerektirmeyen arama senaryolarında uygundur. RAG ise araştırma soruları, çoklu doküman sentezi, açıklamalı cevap üretimi ve kaynak gösterilebilirlik gerektiren akademik görevlerde kullanılmalıdır. İstatistiksel analizde tüm ikili karşılaştırmalar için p < 0.05 düzeyinde anlamlı fark elde edilmiştir. Bu bulgu, RAG'in doğruluk üstünlüğünün rastlantısal olmadığını, deneysel koşullar altında istatistiksel olarak desteklendiğini göstermektedir. Bununla birlikte yüksek doğruluk kazanımı daha uzun yanıt süresiyle birlikte geldiğinden, gerçek uygulamalarda kullanıcı beklentisi, maliyet, gecikme gereksinimleri ve kaynak denetlenebilirliği birlikte değerlendirilmelidir. Bu denge, sistemin hangi kurumsal veya akademik iş akışına entegre edileceğini belirleyen temel tasarım ölçütüdür ve sürdürülebilir kullanımı doğrudan etkiler.
+
+Deneysel bulguların tartışılması, sistem performansının yalnızca sayısal değerler üzerinden değil, hata türleri ve kullanım bağlamı üzerinden de yorumlanmasını gerektirir. RAG sistemleri, doğru kaynakları getirdiğinde kullanıcıya açıklayıcı ve kaynak destekli cevaplar sunabilir. Ancak retrieval aşamasında yanlış chunk seçildiğinde LLM, bu yanlış bağlamı ikna edici bir cevap biçiminde sunabilir. Bu durum, RAG sistemlerinde hata analizinin önemini artırır [Ji, 2023].
+
+Tartışma bölümünde özellikle şu sorular ele alınmalıdır: Sistem hangi soru türlerinde daha başarılıdır? Hangi doküman türlerinde PDF ayrıştırma sorunları yaşanmıştır? Chunk boyutu retrieval başarımını nasıl etkilemiştir? Top-K değeri artırıldığında cevap kalitesi yükselmiş midir, yoksa gereksiz bağlam nedeniyle düşmüş müdür? Embedding modeli seçimi Türkçe sorularda anlamlı fark yaratmış mıdır? RAG cevapları kaynaklara ne ölçüde sadık kalmıştır?
+
+Genel sonuç, RAG yaklaşımının doküman tabanlı soru-cevap görevlerinde klasik arama yöntemlerine göre daha zengin kullanıcı deneyimi sunduğudur. Ancak bu üstünlük koşulsuz değildir. RAG sisteminin başarısı; doküman işleme kalitesi, embedding modeli, vektör veritabanı, prompt tasarımı ve LLM davranışının birlikte optimize edilmesine bağlıdır [Gao, 2023]. Bu nedenle RAG, tek başına bir model seçimi değil, uçtan uca sistem mühendisliği problemi olarak değerlendirilmelidir.
+
+\textbf{Bölüm 5 için önerilen şekil ve tablolar:}
+\begin{itemize}
+    \item \textbf{Tablo 5.1:} Veri seti türleri, doküman sayıları ve soru kategorilerini gösteren tablo.
+    \item \textbf{Tablo 5.2:} Anahtar kelime arama, semantik arama ve RAG yaklaşımının hız, doğruluk ve bağlam anlama karşılaştırması.
+    \item \textbf{Şekil 5.1:} Precision, recall, Hit Rate@K ve MRR sonuçlarının yöntemlere göre grafiksel gösterimi.
+\end{itemize}
+
+

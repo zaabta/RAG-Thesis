@@ -1,0 +1,24 @@
+\subsection{Retrieval-Augmented Generation (RAG) -- Getirmeyle Zenginleştirilmiş Üretim}
+
+Retrieval-Augmented Generation, üretici dil modelinin cevap üretmeden önce dış bilgi kaynaklarından ilgili içerikleri geri getirmesine dayanan bir yaklaşımdır [Lewis, 2020]. Bu yaklaşımda bilgi, model parametrelerine gömülü olmak zorunda değildir; bunun yerine doküman koleksiyonu ayrı bir bilgi tabanı olarak tutulur. Kullanıcı sorusu geldiğinde sistem önce ilgili doküman parçalarını bulur, ardından bu parçaları LLM'in bağlam penceresine yerleştirerek cevap üretir.
+
+RAG, özellikle güncel, alan-özel veya kuruma özgü bilgilerin kullanılması gereken senaryolarda önemlidir. Modelin yeniden eğitilmesine gerek kalmadan bilgi tabanı güncellenebilir. Ayrıca cevapların hangi kaynak parçalara dayandığı gösterilebilir. Bu durum, akademik yazım, hukuki belge analizi, teknik destek ve kurumsal bilgi yönetimi gibi alanlarda güvenilirliği artırır [Borgeaud, 2022; Shuster, 2021]. Ancak RAG sistemleri, doğru tasarlanmadığında yanlış doküman parçalarını getirme, bağlam penceresini gereksiz bilgilerle doldurma veya modelin getirilen kaynaklara rağmen halüsinasyon üretmesi gibi sorunlarla karşılaşabilir [Ji, 2023].
+
+\subsubsection{RAG Mimarisi}
+
+Tipik bir RAG mimarisi iki ana aşamadan oluşur: indeksleme ve sorgulama. İndeksleme aşamasında dokümanlar sisteme yüklenir, metin çıkarılır, parçalanır, üst veriyle ilişkilendirilir, embedding vektörlerine dönüştürülür ve vektör veritabanına kaydedilir. Sorgulama aşamasında ise kullanıcı sorusu embedding vektörüne dönüştürülür, vektör veritabanında benzerlik araması yapılır, en ilgili parçalar seçilir ve LLM'e bağlam olarak aktarılır [Lewis, 2020; Gao, 2023].
+
+Bu mimaride chunking stratejisi, embedding modeli, vektör veritabanı ve istem şablonu birlikte çalışır. Çok küçük parçalar bağlam bütünlüğünü kaybedebilir; çok büyük parçalar ise gereksiz bilgi taşıyarak modelin dikkatini dağıtabilir. Benzer şekilde yalnızca en yakın vektörleri seçmek her zaman yeterli olmayabilir; yeniden sıralama, metadata filtreleme ve hibrit arama gibi teknikler retrieval kalitesini artırabilir [Karpukhin, 2020; Izacard, 2021].
+
+\subsubsection{Avantajları}
+
+RAG yaklaşımının en önemli avantajı, büyük dil modellerini dış bilgi kaynaklarıyla bağlamlandırmasıdır. Bu sayede model, eğitim verisinde bulunmayan veya sonradan sisteme eklenen dokümanlardan yararlanabilir. Ayrıca bilgi tabanı güncellendiğinde modelin yeniden eğitilmesine gerek kalmaz. Bu özellik, dinamik doküman koleksiyonlarına sahip kurumlar için önemli bir avantajdır [Lewis, 2020].
+
+İkinci avantaj kaynak izlenebilirliğidir. RAG sistemi, cevabın dayandığı doküman parçalarını kullanıcıya sunarak akademik doğrulama ve kurumsal denetim süreçlerini destekleyebilir. Üçüncü avantaj alan özelleştirmesidir. Modelin genel bilgi kapasitesi, belirli bir alanın dokümanlarıyla desteklenerek daha bağlamsal cevaplar üretilebilir. Dördüncü avantaj ise geliştirme esnekliğidir; embedding modeli, vektör veritabanı, LLM ve istem şablonları bağımsız biçimde iyileştirilebilir.
+
+\subsubsection{Dezavantajları}
+
+RAG yaklaşımı güçlü olmakla birlikte bazı sınırlılıklara sahiptir. İlk sınırlılık, retrieval aşamasındaki hataların cevap üretimine doğrudan yansımasıdır. Sistem yanlış veya eksik doküman parçalarını getirirse, LLM doğru cevap üretmekte zorlanır. İkinci sınırlılık, doküman işleme kalitesine bağımlılıktır. PDF ayrıştırma hataları, tablo kayıpları veya yanlış chunking, embedding kalitesini düşürür [Gao, 2023].
+
+Üçüncü sınırlılık maliyet ve gecikmedir. RAG sistemleri, yalnızca LLM çağrısı yapmak yerine embedding, vektör araması, yeniden sıralama ve istem oluşturma gibi ek adımlar içerir. Bu durum response time değerini artırabilir. Dördüncü sınırlılık ise halüsinasyon riskinin tamamen ortadan kalkmamasıdır. Model, verilen bağlama rağmen kaynakta bulunmayan çıkarımlar yapabilir [Ji, 2023]. Bu nedenle RAG sistemlerinde güvenlik, kaynak gösterme, cevap kısıtlama ve kullanıcıya belirsizlik bildirme mekanizmaları tasarımın parçası olmalıdır.
+

@@ -1,0 +1,327 @@
+\section{RAG ve Çok Modlu Doküman İşleme}
+\label{sec:rag-multimodal}
+
+Bu araştırmanın başlangıç noktası, dokümanlardan elde edilen bilginin doğal dildeki sorulara kaynak destekli yanıtlar oluşturmak için kullanılmasıdır. Bölüm~2.3'te açıklanan RAG yaklaşımı, bu bölümde araştırma sisteminin uygulama bileşenleri üzerinden ele alınmaktadır. Kurumsal ortamlarda bilgi yalnızca metinsel paragraflarda bulunmadığından, PDF sayfalarının, elektronik tabloların, taranmış belgelerin, el yazısının ve teknik çizimlerin farklı işleme gereksinimleri dikkate alınmıştır.
+
+Mimari açıklamalar, araştırmanın geliştirme gözlemleri ve uygulama kaynaklarının statik incelemesine dayanmaktadır. Uygulamadaki ayrıştırma, parçalama, indeksleme, bilgi erişimi ve yapılandırılmış veri işleme bileşenleri incelenmiştir. Özellikle OCR ve Qwen Vision ile ilgili karşılaştırmalı gözlemler araştırmacının pratik denemelerine dayanmaktadır; ölçüm kayıtları ve ortak bir test veri kümesi bulunmadan nicel başarı oranı veya istatistiksel üstünlük iddiası sunulmamaktadır. Kuruma özgü dosyalar, çizimler, bağlantı bilgileri ve gerçek kayıtlar bu tezde yayımlanmamaktadır.
+
+\subsection{Uygulanan RAG Mimarisi ve Doküman Yaşam Döngüsü}
+
+Geleneksel bir RAG hattının iki temel aşaması olan indeksleme ve sorgulama, araştırma sisteminde birbirinden ayrı işlem akışları olarak düzenlenmiştir. Bir belge sisteme alındığında içeriğinin türü ve işlenebilirliği değerlendirilir. Ayrıştırılan metinler kaynak bilgileriyle ilişkilendirilerek parçalara bölünür ve embedding temsilleri oluşturulur. Elektronik tablolarda metinsel temsile ek olarak hücre yapısı da saklanır. Kullanıcı sorgusu sırasında bütün belge koleksiyonunun baştan ayrıştırılması yerine hazırlanan indeks ve yapılandırılmış kayıtlardan yararlanılır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum width=3.5cm,minimum height=0.9cm,fill=gray!7},wide/.style={box,minimum width=10.3cm}]
+\node[wide,fill=blue!8] (a) at (0,0) {Dosya yükleme ve belge işleme kuyruğu};
+\node[wide] (b) at (0,-1.3) {Dosya türü ve işleme yolunun belirlenmesi};
+\node[box] (c) at (-4,-2.8) {PDF / Word\\metin ayrıştırma};
+\node[box] (d) at (0,-2.8) {OCR / görsel model\\ve çizim analizi};
+\node[box] (e) at (4,-2.8) {Excel / CSV\\hücre ayrıştırma};
+\node[wide,fill=blue!8] (f) at (0,-4.35) {Yapı duyarlı parçalama ve üst veri oluşturma};
+\node[box,fill=green!9,minimum width=4.7cm] (g) at (-2.8,-6.0) {Embedding ve\\vektör indeksi};
+\node[box,fill=green!9,minimum width=4.7cm] (h) at (2.8,-6.0) {Yapılandırılmış\\hücre kayıtları};
+\draw[->,thick] (a) -- (b);
+\draw[->] (b.south) -- (c.north);
+\draw[->] (b.south) -- (d.north);
+\draw[->] (b.south) -- (e.north);
+\draw[->] (c.south) -- (f.north);
+\draw[->] (d.south) -- (f.north);
+\draw[->] (e.south) -- (f.north);
+\draw[->,thick] (f.south) -- (g.north);
+\draw[->,thick] (e.east) -- (6.4,-2.8) -- (6.4,-6.0) -- (h.east);
+\end{tikzpicture}
+\caption{Doküman işleme ve iki farklı bilgi temsili oluşturma akışı (yazarın çizimi).}
+\label{fig:ch4-index}
+\end{figure}
+
+İncelenen kaynaklarda PDF, DOCX, XLSX, XLS, CSV, PNG ve JPEG biçimleri için ayrıştırma yolları bulunmaktadır. Dosya türü ve içerik özellikleri uygun işleme yolunun belirlenmesine yardımcı olur. Doküman işlemleri arka plan kuyruğu ve belge işleyicisi üzerinden yürütülebilir; metin çıkarma, parçalama, embedding oluşturma ve kalıcı kayıt gibi aşamaların ilerleme bilgileri tutulabilir. İşleme durumları ile belge sürümleri, kullanılabilir indeks kayıtlarının ayırt edilmesinde önemlidir.
+
+Bu mimaride PostgreSQL ve pgvector kalıcı veri ve vektör temsillerinin saklanmasında kullanılmaktadır. Embedding servisi, yapılandırılmış yerel model uç noktası üzerinden toplu vektör üretimini destekler; dönen vektör sayısı, boyutu ve sayısal geçerliliği denetlenir. Bu doğrulamalar vektör verisinin teknik bütünlüğünü kontrol eder, ancak anlamsal aramanın başarısını tek başına kanıtlamaz.
+
+\subsection{PDF Belgelerinde Sayfa Düzeyinde Uyarlamalı Ayrıştırma}
+
+PDF formatındaki her sayfanın gerçekleştirilen işlem bakımından aynı nitelikte olduğu varsayılamaz. Bir sayfa doğrudan çıkarılabilir metin içerirken diğer bir sayfa taranmış bir görüntüden oluşabilir. Aynı sayfada metin katmanı, tablo ve görsel öğeler birlikte yer alabilir. Bu nedenle yalnızca dosya uzantısına dayalı tek bir ayrıştırma yöntemi yerine sayfa düzeyinde karar verilmesi benimsenmiştir.
+
+İncelenen ayrıştırma bileşeninde doğrudan elde edilen metnin karakter sayısı ve sayfa içindeki metin kapsama göstergesi ile görsel alanın tahmini kapsamı, yapılandırılabilir eşiklerle birlikte değerlendirilir. Bu göstergeler birer karar ölçütüdür; OCR doğruluğunu veya sayfa anlamının bütünüyle çıkarıldığını ifade eden ölçümler değildir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=3.2cm,minimum height=0.9cm,fill=gray!7}]
+\node[box,fill=blue!8,minimum width=6.0cm] (a) at (0,0) {PDF sayfası};
+\node[box,minimum width=7.6cm] (b) at (0,-1.3) {Metin uygunluğu ve görsel kapsam denetimi};
+\node[box] (c) at (-4,-3.0) {Native\\doğrudan metin};
+\node[box] (d) at (0,-3.0) {Hybrid\\metin ve görsel};
+\node[box] (e) at (4,-3.0) {OCR\\görselden metin};
+\node[box,fill=green!9,minimum width=9.5cm] (f) at (0,-4.6) {Sayfaya bağlı çıkarılan içerik ve işlem bilgisi};
+\draw[->,thick] (a) -- (b);
+\draw[->] (b.south) -- (c.north);
+\draw[->] (b.south) -- (d.north);
+\draw[->] (b.south) -- (e.north);
+\draw[->] (c.south) -- (f.north);
+\draw[->] (d.south) -- (f.north);
+\draw[->] (e.south) -- (f.north);
+\end{tikzpicture}
+\caption{PDF sayfalarında işleme yönteminin uyarlamalı seçimi (yazarın çizimi).}
+\label{fig:ch4-pdf}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Sayfa işleme biçimleri ve kullanımları}
+\label{tab:ch4-page-modes}
+\begin{tabular}{L{0.20\textwidth}L{0.34\textwidth}L{0.35\textwidth}}
+\toprule
+\textbf{Biçim} & \textbf{Seçim koşulu} & \textbf{İşlem}\\
+\midrule
+Native & Metin katmanı yeterli, görsel kapsam düşük & Doğrudan metin ve bulunabilen tablo içeriği.\\
+Hybrid & Metin kullanılabilir ve görsel kapsam belirgin & Metinsel ve görsel çıkarımın birleştirilmesi.\\
+OCR & Doğrudan metin yetersiz & Sayfa görüntüsünden metin çıkarılması.\\
+Empty & İşlem sonunda kullanılabilir içerik yok & Boş içerik durumunun kaydedilmesi.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hibrit işleme sırasında doğrudan elde edilen metin ve görsel çıkarım bir araya getirilir; tekrarlanan satırların azaltılması hedeflenir. Görsel işleme gerekli fakat yapılandırmada kapalı olduğunda bu durum hata olarak ele alınabilir. Böylece eksik metin, başarılı bir belge çıkarımı olarak kabul edilmek zorunda değildir. Sayfa numarası, işleme biçimi ve çıkarılan karakter bilgileri gibi üst veriler sonraki incelemeyi destekler. Yalnızca ihtiyaç duyulan sayfalarda görsel model çalıştırılması kaynak tüketimini azaltabilecek bir tasarım kararıdır; sağlanan tasarruf ayrıca ölçülmelidir.
+
+\subsection{Yapı Duyarlı Parçalama ve Üst Veri}
+
+Parçalama (chunking), çıkarılan içeriğin bilgi erişimine elverişli ve kaynakla ilişkilendirilebilir temsil birimlerine dönüştürülmesidir. Bölüm~2.3'te açıklanan genel stratejilerden farklı olarak burada sistemde bulunan uygulama mantığı incelenmektedir. Kaynaklarda sayfa, başlık, paragraf, elektronik tablo ve satır yapıları dikkate alınarak bloklar oluşturulmaktadır. Bu bloklar yapılandırılabilir hedef ve üst uzunluk sınırları içinde birleştirilebilir veya bölünebilir. Komşu parçaların belirli koşullarda örtüşmesi, anlam ilişkisinin korunmasına yardımcı olur.
+
+Uzunluk denetiminde token sayısını yaklaşık değerlendiren bir mekanizma kullanılmaktadır. Bu tahmin fonksiyonu, her modelin gerçek tokenizer çıktısıyla aynı olmak zorunda değildir. Model bağlam sınırları ve istek bütçeleri ayrıca dikkate alınmalıdır. Parçalama parametrelerinin farklı doküman türleri için değiştirilebilir olması, deneylerde parçalama stratejisinin etkisini gözlemleme olanağı sağlar.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Yapı duyarlı parçalama sırasında korunan bilgi türleri}
+\label{tab:ch4-chunks}
+\begin{tabular}{L{0.30\textwidth}L{0.60\textwidth}}
+\toprule
+\textbf{İçerik yapısı} & \textbf{Korunması hedeflenen bilgi}\\
+\midrule
+Sayfa ve bölüm & Belgeye dönüş yapılabilecek sayfa ve başlık ilişkisi.\\
+Metin bloğu & Paragraf bütünlüğü, uygun uzunluk ve komşu bağlam.\\
+Elektronik tablo & Sayfa adı, sütun başlıkları, satır ve hücre aralığı.\\
+Görsel çıkarım & Kaynak sayfa, çıkarılan metin ve belirsizlik bilgisi.\\
+Belge sürümü & Güncel ve yetkili belge parçalarının ayrıştırılması.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Geniş tablolarda tüm sütunların bir parça içinde bulunması bağlam sınırını aşabilir. İncelenen parçalama yapısında sütun grupları ve satır blokları ayrılabilmekte; sütun başlıkları ile kaynak hücre aralıkları parçalarda korunabilmektedir. Bu düzen, tablo verisinin aranabilir metinsel görünümünü destekler. Ancak bir tabloda bütün satırların toplamının hesaplanması için yalnızca geri getirilen parçaların kullanılması yeterli değildir. Bu gereksinim, yapılandırılmış veriye ayrı erişim yoluyla ele alınmaktadır.
+
+\subsection{Excel ve CSV Dosyalarının İki Temsille İşlenmesi}
+
+Elektronik tablo verileri, doğal dildeki dokümanlardan farklı olarak iki boyutlu ilişkiler içerir. Satır, sütun, hücre adresi, veri türü ve formül gibi alanlar, hesaplamanın veya veri yorumunun doğruluğu bakımından önemlidir. Sütun başlığından koparılmış bir sayısal değerin bağlamı yanlış yorumlanabilir. Ayrıca benzerlik aramasıyla seçilen bir satır kümesi, tüm veri kümesini temsil etmeyebilir.
+
+Araştırma sisteminin elektronik tablo ayrıştırıcısında her çalışma sayfası için hücre adresi, satır numarası, sütun adı, gösterilen değer, değer türü ve varsa formül bilgisi elde edilebilmektedir. Formül metni ve dosyada mevcut hesaplanmış değer birbirinden ayrılabilir; bu özellik bütün Excel formüllerinin yeniden hesaplandığı anlamına gelmez. CSV dosyalarında ayırıcı ve başlık satırı dikkate alınarak benzer biçimde yapılandırılmış hücreler oluşturulur. Boş dosyalar veya geçersiz biçimler ayrı hata durumlarıdır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=4.2cm,minimum height=1.0cm,fill=gray!7}]
+\node[box,fill=blue!8] (a) at (0,0) {Excel / CSV};
+\node[box,minimum width=7.0cm] (b) at (0,-1.5) {Sayfa, satır, sütun ve hücre çıkarımı};
+\node[box] (c) at (-3.4,-3.1) {Aranabilir metinsel\\tablo parçaları};
+\node[box] (d) at (3.4,-3.1) {Yapılandırılmış\\hücre kayıtları};
+\node[box,fill=green!9] (e) at (-3.4,-4.7) {Embedding ve\\doküman araması};
+\node[box,fill=green!9] (f) at (3.4,-4.7) {Sorgulama ve\\toplulaştırma};
+\draw[->,thick] (a) -- (b);
+\draw[->,thick] (b) -- (c);
+\draw[->,thick] (b) -- (d);
+\draw[->,thick] (c) -- (e);
+\draw[->,thick] (d) -- (f);
+\end{tikzpicture}
+\caption{Elektronik tablo verisinin metinsel arama ve yapılandırılmış analiz için ayrı temsilleri (yazarın çizimi).}
+\label{fig:ch4-excel}
+\end{figure}
+
+Bu iki temsil birbirinin alternatifi olmak zorunda değildir. Metinsel temsil, bir ürünün açıklaması veya belirli bir kaydın anlamına ilişkin sorularda yararlı olabilir. Yapılandırılmış temsil ise veri kümesindeki satırların filtrelenmesi, sayılması, sıralanması ve toplulaştırılması gibi işlemler için kullanılır. İncelenen yapılandırılmış veri servisinde veri kümesi keşfi, satır arama, kesin değer arama ve COUNT, SUM, AVG, MIN, MAX, GROUP BY, DISTINCT türünden işlemler bulunmaktadır. Bu yetenekler dosya içindeki değerlerin doğru ayrıştırılmasına ve sorgu kapsamının doğru belirlenmesine bağımlıdır.
+
+Tablo~\ref{tab:ch4-example} tamamen sentetik bir veri örneğidir. Bu örnekte hedef, bilginin metinsel bulunması ile matematiksel olarak işlenmesi arasındaki farkı göstermektir; uygulamadan elde edilmiş bir deney sonucu değildir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{İki temsil yaklaşımı için sentetik elektronik tablo örneği}
+\label{tab:ch4-example}
+\begin{tabular}{lll}
+\toprule
+\textbf{Bölüm} & \textbf{Süre (saat)} & \textbf{Tutar (birim)}\\
+\midrule
+A & 120 & 6000\\
+B & 150 & 7500\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu iki satırdaki süre toplamını isteyen varsayımsal bir soru için doğru kapsam her iki satırdır. Toplam $120+150=270$ saattir. Sadece en ilgili görülen tek satırın modele sunulması sonucunda toplamın yanlış hesaplanması mümkündür. Dolayısıyla toplam ve ortalama gibi işlemlerde yapılandırılmış veri erişimi, uygun kapsamın tamamını kullanmalıdır. Veri kümesinden elde edilen kaynak bilgileri çalışma sayfası ve satır aralığıyla ilişkilendirilerek yanıtın doğrulanmasına yardımcı olabilir.
+
+Bu çözümün sınırlılıkları arasında birden fazla başlık satırı, birleştirilmiş hücreler, biçimlendirilmiş sayılar, farklı ondalık gösterimleri ve önceden hesaplanmış formül değerlerinin güncelliği bulunmaktadır. Bu durumlar deney tasarımına dahil edilmeli; sistemin desteklediği işlem türleri, her dosya yapısında sayısal doğruluğun garanti edildiği biçiminde yorumlanmamalıdır.
+
+\subsection{OCR Denemeleri ve El Yazısının İşlenmesi}
+
+Optik karakter tanıma, görüntü içinde yer alan karakterlerin metinsel bir temsile dönüştürülmesini hedefler. Taranmış kurumsal dokümanlarda basılı metinle birlikte el yazısı, sayısal değerler, imzalar ve düzensiz sayfa yapıları bulunabilir. Bir karakterin yanlış çıkarılması, özellikle belge kimliği, ondalık değer veya ölçü birimi söz konusu olduğunda yanıtın anlamını değiştirebilir.
+
+Araştırmacının uygulama sürecindeki gözlemlerine göre denenen OCR yaklaşımları özellikle el yazısı ve karmaşık görsel içeriklerde istenen düzeyde sonuç vermemiştir. Bu durum, yalnızca çıkarılan karakterlerin sayısına odaklanmanın yeterli olmadığını göstermiş ve görsel-dil modellerinin değerlendirilmesine yol açmıştır. Qwen Vision ailesinden yerel olarak çalıştırılan model ile gerçekleştirilen pratik denemelerde, el yazısının ve karmaşık görsel öğelerin yorumlanması konusunda önceki OCR denemelerine göre daha uygun sonuçlar gözlemlenmiştir. Bu ifade araştırmacının nitel geliştirme gözlemidir; test örneklerinin sayısı, karşılaştırılan modellerin tam sürümleri, aynı koşullarda alınmış çıktılar ve doğruluk ölçümleri henüz deneysel değerlendirmede doğrulanmamıştır.
+
+İncelenen uygulama kodunda OCR işlevi, görsel girdiyi işleyebilen yerel bir model uç noktası üzerinden yapılandırılmaktadır. Modelin kurulu ve gerekli görsel yeteneklere sahip olması denetlenebilir. Türkçe ve diğer dillerdeki görünür metnin okuma sırası, noktalama işaretleri ve sayısal ifadeler korunarak çıkarılması amaçlanmaktadır. Bu mekanizma, denenen bütün OCR motorlarının mevcut kaynakta ayrı bileşenler olarak yer aldığı anlamına gelmez.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{OCR ve görsel-dil modeli yaklaşımının işlevsel karşılaştırması}
+\label{tab:ch4-ocr-vision}
+\begin{tabular}{L{0.25\textwidth}L{0.32\textwidth}L{0.32\textwidth}}
+\toprule
+\textbf{Boyut} & \textbf{Geleneksel OCR görevi} & \textbf{Görsel-dil modeli görevi}\\
+\midrule
+Temel hedef & Görünür karakterleri metne dönüştürmek & Metni ve görsel bağlamı yorumlamak.\\
+El yazısı & Yazı biçimi ve görüntü niteliğine duyarlıdır & Bağlamdan yararlanabilir; yanlış yorum riski sürer.\\
+Tablo ve çizim & Karakter çıkarımı, yapısal analiz ayrıca gerekebilir & Görsel ilişkiler ve yapılandırılmış gözlemler elde edilebilir.\\
+Kaynak tüketimi & Motor ve belge özelliklerine bağlıdır & Model boyutu ve görsel girdi maliyetine bağlıdır.\\
+Araştırma gözlemi & Bazı el yazısı örneklerinde yetersiz sonuç & Qwen Vision denemelerinde daha uygun nitel sonuç.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Her iki yaklaşım için de okunamayan alanların uydurulmaması, belirsizliğin açıkça belirtilmesi ve çıkarılan verinin orijinal sayfaya bağlanması önemlidir. Görsel modelin tutarlı bir yanıt oluşturması, bu yanıtın karakter veya sayısal değer düzeyinde doğru olduğu anlamına gelmez. Bu nedenle daha sonraki deneylerde aynı belgeler üzerinde karşılaştırmalı ölçüm yapılması gerekmektedir.
+
+\subsection{Qwen Vision ve Mühendislik Çizimlerinin İşlenmesi}
+
+Mühendislik çizimleri, metin dışında mekânsal düzen, etiketler, ölçüler, açıklamalar ve çizimle ilişkilendirilmiş tablolar içerebilir. Araştırmacının pratik gözlemleri, görsel-dil modeli kullanımının yalnızca el yazısında değil, bu tür karmaşık belgeler ve grafiklerdeki görsel bağlamı anlamada da yararlı olabildiğini göstermiştir. Literatürde Bai ve arkadaşlarının [2025] Qwen2.5-VL teknik raporu doküman, tablo, şema ve grafik anlama yeteneklerini inceleyen ilgili bir örnektir. Bu rapor, araştırma sırasında kullanılan Qwen modelinin tam sürümünü veya yerel denemelerde aynı başarımın elde edildiğini doğrulamaz.
+
+Kaynak incelemesinde belirli çizim belgeleri için görsel çıkarımın yapılandırılmış bir şemayla ele alındığı görülmüştür. Bu şemada gözlem türleri, görünen metin, ilişkili bölge, okunabilen çizim tabloları ve belirsizlikler ayrıştırılabilmektedir. Özel çizim işleme yolunun belge türüne göre seçilmesi, herhangi bir teknik çizimin otomatik olarak ve hatasız biçimde tanındığı anlamına gelmez.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=3.7cm,minimum height=0.9cm,fill=gray!7}]
+\node[box,fill=blue!8,minimum width=7.2cm] (a) at (0,0) {Çizim / görsel belge};
+\node[box,minimum width=7.2cm] (b) at (0,-1.4) {Sayfa görüntüsünün hazırlanması};
+\node[box,minimum width=7.2cm] (c) at (0,-2.8) {Yapılandırılmış görsel model çıkarımı};
+\node[box] (d) at (-4,-4.4) {Etiket ve ölçü\\gözlemleri};
+\node[box] (e) at (0,-4.4) {Çizime ait\\okunabilir tablolar};
+\node[box] (f) at (4,-4.4) {Belirsiz\\yorumlar};
+\node[box,fill=green!9,minimum width=9.3cm] (g) at (0,-6.0) {Kaynak sayfaya bağlı metinsel temsil};
+\draw[->,thick] (a) -- (b);
+\draw[->,thick] (b) -- (c);
+\draw[->] (c) -- (d);
+\draw[->] (c) -- (e);
+\draw[->] (c) -- (f);
+\draw[->] (d) -- (g);
+\draw[->] (e) -- (g);
+\draw[->] (f) -- (g);
+\end{tikzpicture}
+\caption{Mühendislik çizimlerinde görsel gözlemlerin kaynakla ilişkili bilgiye dönüştürülmesi (yazarın çizimi).}
+\label{fig:ch4-vision}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Çizim işleme sırasında ele alınan gözlem türleri}
+\label{tab:ch4-drawing}
+\begin{tabular}{L{0.30\textwidth}L{0.60\textwidth}}
+\toprule
+\textbf{Gözlem türü} & \textbf{İşleme amacı}\\
+\midrule
+Oda ve bölge & Görselde yazılı mekân veya alan adlarını belirlemek.\\
+Etiket ve açıklama & İşaret, sembol açıklaması ve görünen notları aktarmak.\\
+Ölçü & Okunabilen sayısal ölçüyü birimi ile korumak.\\
+Lejant ve revizyon & Çizimin açıklama ve sürüm işaretlerini belirlemek.\\
+Tablo & Görülebilen tablosal ilişkileri temsil etmek.\\
+Belirsizlik & Okunamayan veya güvenilir biçimde yorumlanamayan bölgeleri belirtmek.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu işleme biçiminde görsel model, orijinal belgede açıkça görülebilen öğeleri çıkarmaya yönlendirilir. Görüntüden elde edilen yapılandırılmış yanıtın şemaya uygunluğu denetlenebilir, ardından kaynak sayfaya bağlı metinsel temsil oluşturulabilir. Şemanın geçerli olması, çıkarılan tüm gözlemlerin doğru olduğunu kanıtlamaz; özellikle ölçü ve birim içeren teknik veriler bağımsız doğrulamaya ihtiyaç duyar.
+
+Yerel model kullanımı, dokümanın görsel içeriğinin harici bir hizmete iletilmeden işlenmesine yönelik bir seçenek sağlar. Bununla birlikte yerel çalışma ortamının gerçekten kullanıldığının ve erişim sınırlarının doğru yapılandırıldığının kontrolü önemlidir. Görsel modelin çıkarım süresi ve donanım gereksinimi, kullanılan dosya çözünürlüğü ve model ayarlarına bağlı olarak değişebilir.
+
+\subsection{Hibrit Bilgi Erişimi ve Yeniden Sıralama}
+
+Bölüm~2.2'de tanımlanan anlamsal ve sözcüksel arama yaklaşımları, uygulamanın doküman arama bileşeninde birlikte kullanılmaktadır. Vektör temsillerine dayalı arama, farklı kelimelerle ifade edilmiş benzer içeriklerin bulunmasını; BM25 tabanlı arama ise sorguya ait belirgin kelime ve tanımlayıcıların eşleşmesini destekler. İncelenen arama yapılandırmasında bu sonuçları birleştirmek için Reciprocal Rank Fusion (RRF) kullanılmaktadır [Cormack ve arkadaşları, 2009]. Ayrıca ilgili özellik etkin olduğunda varlık ve ilişki bilgisine dayalı destek ile yerel model tabanlı yeniden sıralama devreye alınabilmektedir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=4.2cm,minimum height=0.9cm,fill=gray!7}]
+\node[box,fill=blue!8,minimum width=7.2cm] (a) at (0,0) {Kullanıcı sorgusu};
+\node[box,minimum width=7.2cm] (b) at (0,-1.35) {Yetkili ve etkin belge sürümleri};
+\node[box] (c) at (-3.15,-2.85) {Anlamsal arama};
+\node[box] (d) at (3.15,-2.85) {BM25 araması};
+\node[box,minimum width=7.2cm] (e) at (0,-4.3) {RRF ile sıralama birleştirme};
+\node[box,minimum width=7.2cm] (f) at (0,-5.65) {İsteğe bağlı yeniden sıralama};
+\node[box,fill=green!9,minimum width=7.2cm] (g) at (0,-7.0) {Sonuç ve kaynak geçerliliği denetimi};
+\draw[->,thick] (a) -- (b);
+\draw[->] (b) -- (c);
+\draw[->] (b) -- (d);
+\draw[->] (c) -- (e);
+\draw[->] (d) -- (e);
+\draw[->,thick] (e) -- (f);
+\draw[->,thick] (f) -- (g);
+\end{tikzpicture}
+\caption{İncelenen hibrit doküman erişim hattının basitleştirilmiş görünümü (yazarın çizimi).}
+\label{fig:ch4-search}
+\end{figure}
+
+Yeniden sıralama, ilk erişim aşamasında elde edilen adayların soruyla ilişkili olma durumunu daha ayrıntılı değerlendirebilir. İncelenen yerel model tabanlı yeniden sıralama adaptöründe aday parça sırasının geçerliliği kontrol edilir; geçersiz model çıktısı durumunda başlangıç sıralaması kullanılabilir. Bu mekanizma ek model çağrısı gerektirdiğinden yararı, gecikme ve kaynak tüketimiyle birlikte ölçülmelidir.
+
+Ajan katmanında ayrıca birden fazla odaklanmış arama sorgusunun sonuçlarını birleştirmeye yönelik bir kanıt birleştirme mekanizması bulunmaktadır. Bu mekanizma aynı belge sürümüne ve parçaya ait tekrarları ayırt eder, sonuç listelerindeki sıra konumlarından yararlanır ve belge bazında dengeli parça seçimini destekler. Bağlam bütçesi nedeniyle seçilemeyen parçalar, tam içerikleri değiştirilmeksizin dışarıda bırakılabilir. Bu davranış, tek bir uzun belgenin tüm bağlamı doldurması riskini azaltmayı amaçlar; seçimin bütün bilgi ihtiyaçlarını kapsadığı garanti edilmez.
+
+Kaynak kodunda arama öncesinde etkin ve erişilebilir belge sürümlerinin belirlenmesi, arama sonrasında ise sonuçların belge sürümü ve erişim kapsamıyla yeniden ilişkilendirilmesi yer almaktadır. Vektör benzerliği puanı yetkilendirme ölçütü değildir. Yetkilendirme, her isteğin kullanıcı ve veri kapsamına bağlı ayrı bir karardır. Bilgiye yeterli erişim sağlanmadığında yanıt üreticisinin başka bir kaynaktan doğrulanmamış bilgi üretmesi beklenmemelidir.
+
+\subsection{Sayısal İşlemlerin Dil Modelinden Ayrılması}
+
+RAG sistemlerinde sayısal soruların yalnızca metin parçalarının modele aktarılmasıyla çözülmesi, özellikle büyük tablolar veya birden fazla kaynak içeren hesaplamalarda eksik sonuçlara neden olabilir. Bu tezde sayısal işlemlerin belirleyici hesaplama mekanizmalarıyla gerçekleştirilmesi, dil modelinin ise kullanıcı amacını yorumlama, işlem seçimine yardımcı olma ve sonucu açıklama görevlerini üstlenmesi ele alınmaktadır.
+
+İncelenen uygulamada yapılandırılmış dosya sorguları ve toplulaştırma işlemlerine ek olarak yerel kanıt işleme bileşenleri bulunmaktadır. Matematiksel işlemin veri tabanı veya doğrulanabilir hesaplama yoluyla yürütülmesi, modelin tüm satırları serbest metin biçiminde tekrar üretmesini gerektirmeyen bir yaklaşım sağlar. Örneğin $n$ geçerli sayısal değerin toplamı $S$ ve aritmetik ortalaması $\bar{x}$ aşağıdaki gibi tanımlanır:
+
+\begin{equation}
+S=\sum_{i=1}^{n}x_i,\qquad
+\bar{x}=\frac{S}{n},\quad n>0.
+\label{eq:ch4-aggregate}
+\end{equation}
+
+Burada $n$ hesaplamaya dahil edilen geçerli sayısal değerlerin sayısıdır. Boş, sayısal olmayan veya hatalı biçimlendirilmiş değerlerin nasıl ele alındığı sonuçla birlikte değerlendirilmelidir. Hesaplama algoritmasının belirleyici olması, yanlış sütun veya yanlış filtre seçildiğinde elde edilen sonucun doğru olacağını garanti etmez. Gereken veri kapsamı ve iş kuralının belirlenmesi halen ayrı bir problemdir.
+
+Dil modeline uygun özet veya sonucu aktararak gereksiz bağlam tüketimini azaltmak, araştırmanın maliyet yönetimi hedeflerinden biridir. Ancak bu ayrımın sağladığı token tasarrufu ve gecikme değişimi, karşılaştırılabilir istekler üzerinde ölçülmeden nicel kazanç olarak raporlanmamalıdır. Ayrıca modelin ürettiği açıklamanın hesaplanan değerle tutarlı olması gerekir. Semantik veri erişimi ve yapılandırılmış sonuçların sunumu sırasıyla Bölüm~6 ve Bölüm~12'de ayrıntılandırılacaktır.
+
+\subsection{Değerlendirme Yöntemi ve Uygulama Sınırlılıkları}
+
+Geliştirme sürecinde gözlemlenen doküman işleme problemlerinin bilimsel değerlendirmeye dönüştürülmesi için sentetik, kamuya açık veya paylaşımı yetkilendirilmiş anonimleştirilmiş örnekler kullanılmalıdır. Aynı belge üzerinde farklı işleme yöntemleri karşılaştırılmalı; belge türü, model sürümü, işleme ayarları ve değerlendirme koşulları kayıt altına alınmalıdır. Tablo~\ref{tab:ch4-evaluation} değerlendirme için önerilen boyutları göstermektedir. Bunlar tamamlanmış deney ölçümleri değil, sonraki deney protokolünün bileşenleridir.
+
+\begin{longtable}{L{0.27\textwidth}L{0.32\textwidth}L{0.31\textwidth}}
+\caption{Doküman işleme için önerilen değerlendirme boyutları}\label{tab:ch4-evaluation}\\
+\toprule
+\textbf{Boyut} & \textbf{Ölçüm yaklaşımı} & \textbf{Kontrol edilmesi gereken koşul}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Boyut} & \textbf{Ölçüm yaklaşımı} & \textbf{Kontrol edilmesi gereken koşul}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{Devamı sonraki sayfadadır.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+Basılı metin ve el yazısı & Karakter ve kelime hata oranı & Doğrulanmış referans metin.\\
+Görsel gözlemler & Doğru bulunan öğe ve yanlış yorum sayısı & Önceden belirlenmiş görsel referans.\\
+Ölçü ve birim & Değer-birim çiftinin doğruluğu & Okunabilen doğrulanmış değerler.\\
+Tablo çıkarımı & Satır, sütun ve hücre eşleşmesi & Gerçek tablo yapısı.\\
+Yapılandırılmış hesaplama & Beklenen sayısal sonuçla eşleşme & Doğru sütun, filtre ve kapsam.\\
+Bilgi erişimi & Precision@k, Recall@k ve kaynak ilgililiği & İlgili belge ve pasaj etiketleri.\\
+İşleme süresi & Belge veya sayfa başına süre & Aynı donanım ve koşullar.\\
+Maliyet ve kaynak & Model çağrısı, token ve kaynak tüketimi & Model sürümü ve çalışma ortamı.\\
+\end{longtable}
+
+Örneğin OCR çıktısı için karakter hata oranı, referans metne dönüştürmek için gereken karakter değiştirme ($S_c$), silme ($D_c$) ve ekleme ($I_c$) işlemlerinin referans karakter sayısına ($N_c$) oranı olarak hesaplanabilir:
+
+\begin{equation}
+\mathrm{CER}=\frac{S_c+D_c+I_c}{N_c}, \qquad N_c>0.
+\label{eq:ch4-cer}
+\end{equation}
+
+El yazısı ve görsel-dil modelleri için aynı metin normalizasyon kuralları ve aynı referans belgeler kullanılmalıdır. Çizim yorumunda ise metin hata oranının tek başına yeterli olmaması nedeniyle öğe, ölçü, birim ve kaynak doğruluğu ayrıca incelenmelidir. Modelin okunamayan bir alanı belirsiz olarak bildirmesi ile doğru olmayan bir değer üretmesi farklı hata türleridir.
+
+Sonuç olarak bu bölümde araştırma sisteminin doküman işleme ve geri getirme hattı, yapılandırılmış dosya temsili, OCR ve görsel model kullanımı ile sayısal işlem ayrımı açıklanmıştır. Qwen Vision ile gözlemlenen nitel iyileşmelerin sistematik deneylerle desteklenmesi, hibrit erişim bileşenlerinin katkısının karşılaştırılması ve kaynak tüketiminin ölçülmesi gerekmektedir. Bir sonraki bölümde araç çağırma ve MCP entegrasyonu, bu bilgi erişim altyapısının dış sistemlerle birlikte çalışması bağlamında ele alınacaktır.

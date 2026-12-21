@@ -1,0 +1,82 @@
+
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[turkish,english]{babel}
+
+% Core packages
+\usepackage{amsmath,amssymb}
+\usepackage{tikz-cd}
+% Disable active Babel shorthands inside TikZ diagrams.
+\usetikzlibrary{babel}
+\usepackage{multicol}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[expansion=false]{microtype}
+\usepackage{tocloft}
+% Keep bold section titles/page numbers and use automatic dotted leaders.
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\usepackage[hidelinks]{hyperref}
+
+% Paragraphs
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{11pt}
+\setlength{\emergencystretch}{3em}
+\hbadness=10000
+\hfuzz=10pt
+\vbadness=10000
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{Çok Kaynaklı Bilgi Erişimi ve Kanıt İşleme İçin Veri Gizliliği Odaklı, Model Bağımsız Ajan Tabanlı Bir Mimarinin Tasarımı ve Değerlendirilmesi}
+\author{Ali Almanea}
+\date{\today}
+
+\begin{document}
+\selectlanguage{turkish}
+\maketitle
+
+\begin{abstract}
+Bu tez, yapılandırılmış, yapılandırılmamış ve çok modlu kaynaklardan bilgi edinme ve kanıtları işleme gereksinimine yönelik veri gizliliği odaklı, model bağımsız ajan tabanlı bir mimarinin tasarımını ve değerlendirilmesini ele almaktadır. Çalışma, geleneksel Retrieval-Augmented Generation (RAG) akışlarının tekil sorgu ve metin parçalarıyla sınırlı kalabilen yapısını; PDF, elektronik tablo, el yazısı ve mühendislik çizimleri gibi farklı içerik türleri, araç çağırma, deterministik hesaplama ve çok kaynaklı kanıtların birlikte değerlendirilmesi bağlamında inceler.
+
+Araştırma, gerçek bir kurumsal uygulamadan hareket eden uygulamalı bir mühendislik çalışması olarak planlanmıştır. Önerilen mimarinin kapsamı; modelden bağımsız planlama ve yönlendirme, yerel ve bulut modellerinin kullanımı, dinamik araç ve Model Context Protocol (MCP) entegrasyonu, anlamsal veri analitiği, yapılandırılmış sonuçların korunması, eksik yanıtların belirlenmesi ve uyarlamalı yeniden planlama ile veri sınıflandırma ve maskeleme mekanizmalarını içerir. Tasarımın değerlendirilmesinde cevap kalitesi, kanıt izlenebilirliği, gizlilik, hesaplama kaynakları, çıkarım maliyeti ve gecikme birlikte ele alınacaktır.
+
+Bu metin çalışmanın geçici özetidir. Mimarinin uygulama ayrıntıları ve deneysel değerlendirme bulguları henüz doğrulanmadığından sayısal sonuç veya üstünlük iddiası sunulmamaktadır. Bu unsurların ölçüm kayıtları ve deney protokolüyle desteklenmesi sonraki aşamalarda gereklidir.
+
+\textbf{Anahtar Kelimeler:} ajan tabanlı mimari, çok kaynaklı bilgi erişimi, kanıt işleme, veri gizliliği, model bağımsızlığı, RAG.
+\end{abstract}
+
+\selectlanguage{english}
+\begin{abstract}
+This thesis examines the design and evaluation of a privacy-aware, model-agnostic agentic architecture for retrieving information from structured, unstructured, and multimodal sources and processing supporting evidence. It considers limitations of conventional Retrieval-Augmented Generation (RAG) flows that may rely on a single retrieval step and text passages, in settings involving PDFs, spreadsheets, handwriting, engineering drawings, tool use, deterministic calculations, and evidence drawn from multiple sources.
+
+The research is framed as an applied engineering study motivated by a real institutional implementation. The proposed architecture covers model-independent planning and routing, local and cloud models, dynamic tool calling and Model Context Protocol (MCP) integration, semantic data analytics, preservation of structured results, detection of incomplete answers and adaptive replanning, and data classification and masking. Evaluation is intended to consider answer quality, evidence traceability, privacy, computational resources, inference cost, and latency together.
+
+This abstract is provisional. Implementation details and experimental findings have not yet been verified; therefore, no numerical results or claims of superiority are reported. Such claims will require supporting measurement records and an explicit experimental protocol in subsequent work.
+
+\textbf{Keywords:} agentic architecture, multi-source knowledge retrieval, evidence processing, data privacy, model independence, RAG.
+\end{abstract}
+\selectlanguage{turkish}
+
+\newpage
+\tableofcontents
+\newpage
+
+\input{chapters/01-introduction.tex}
+\input{chapters/02-literature-review.tex}
+\input{chapters/03-system-architecture.tex}
+\input{chapters/04-rag-multimodal.tex}
+\input{chapters/05-tools-mcp.tex}
+\input{chapters/06-semantic-analytics.tex}
+\input{chapters/07-agent-orchestration.tex}
+\input{chapters/08-evidence-processing.tex}
+\input{chapters/09-adaptive-reasoning.tex}
+\input{chapters/10-privacy-security.tex}
+\input{chapters/11-cost-performance.tex}
+\input{chapters/12-answer-ux.tex}
+\input{chapters/13-experiments.tex}
+\input{chapters/14-conclusion.tex}
+\input{bibliography/references.tex}
+\input{appendices/appendix.tex}
+\end{document}
