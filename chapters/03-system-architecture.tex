@@ -1,155 +1,281 @@
-\textbf{Taslak -- içerik ve iddialar doğrulanmayı beklemektedir.}
-
 \section{Önerilen Sistem Mimarisi}
+\label{sec:system-architecture}
 
-Bu bölümde, doküman tabanlı soru-cevap sistemi için önerilen RAG yaklaşımının yöntemsel çerçevesi ve teknolojik bileşenleri açıklanmaktadır. RAG sistemleri, klasik yazılım mimarileriyle karşılaştırıldığında veri işleme, bilgi erişimi ve üretici yapay zeka bileşenlerini aynı işlem hattı içinde birleştirdiğinden çok katmanlı bir tasarım gerektirir [Lewis, 2020; Gao, 2023]. Bu nedenle çalışmada kullanılan yöntem, yalnızca bir model seçimine değil, dokümanın sisteme alınmasından kullanıcıya cevap sunulmasına kadar uzanan uçtan uca sürece odaklanmaktadır.
+Bu bölümde doküman tabanlı bir soru-cevap uygulamasından çok kaynaklı, model bağımsız ve veri gizliliği odaklı bir kurumsal ajan mimarisine doğru geliştirilen sistem açıklanmaktadır. Bölüm~2'de incelenen yöntemler kuramsal temeli oluştururken bu bölüm, farklı bileşenlerin aynı istek yaşam döngüsü içinde nasıl ilişkilendirildiğine odaklanmaktadır. Doküman işleme, semantik veri analitiği, araç entegrasyonu, kanıt değerlendirme ve gizlilik mekanizmalarının ayrıntıları sonraki bölümlerde ele alınacaktır.
 
-Bu çalışmada önerilen sistem; doküman yükleme, PDF ayrıştırma, metin temizleme, chunking, metadata oluşturma, embedding üretimi, vektör veritabanına indeksleme, semantik geri getirme, istem oluşturma ve büyük dil modeli aracılığıyla cevap üretme aşamalarından oluşmaktadır. Bu aşamalar, yazılım mühendisliği açısından modüler ve genişletilebilir bir mimari olarak ele alınmaktadır. Böylece sistemin belirli bir embedding modeli, vektör veritabanı veya büyük dil modeline bağımlı olmadan farklı teknoloji seçenekleriyle uyarlanabilmesi hedeflenmektedir.
+Mimari tanımlama, araştırmacının geliştirme sürecindeki açıklamaları ve 21 Aralık 2026 tarihinde incelenen uygulama kaynaklarının statik denetimi esas alınarak hazırlanmıştır. Çizimler, kaynak kodunun birebir kopyası değil, araştırma kapsamında önemli olan işlevlerin ve veri akışlarının soyutlanmış gösterimleridir. Kurum adı, uygulamaya özgü adlandırmalar, özel veri tabanı şemaları, bağlantı bilgileri ve gerçek kullanıcı verileri paylaşılmamaktadır. Kaynak kodunda bir işlevin bulunması, her senaryoda başarıyla çalıştığının deneysel kanıtı değildir; bu ayrım Bölüm~13'teki değerlendirme için de geçerlidir.
 
-\subsection{Araştırma Yöntemi}
+\subsection{Araştırma Probleminin Mimariye Dönüşümü}
 
-Bu çalışma, tasarım bilimi araştırması yaklaşımına uygun biçimde yapılandırılmıştır. Tasarım bilimi araştırması, belirli bir pratik problemi çözmek amacıyla bir yapay nesne, yöntem, model veya sistem geliştirmeyi ve bu geliştirilen çıktıyı belirli ölçütler doğrultusunda değerlendirmeyi hedefler [Hevner, 2004]. Bu bağlamda çalışmanın araştırma nesnesi, doküman tabanlı soru-cevap amacıyla tasarlanan RAG mimarisidir. Çalışmanın problem alanı ise PDF tabanlı doküman koleksiyonlarında doğru, bağlamlı ve kaynak destekli cevap üretme gereksinimidir.
+Başlangıçta sistemin amacı, kurum içi dokümanlardan doğal dilde soru-cevap üretmekti. Bu yaklaşım dokümanların işlenmesini, indekslenmesini, ilgili içeriklerin geri getirilmesini ve modelin bu içeriklere dayalı olarak cevap üretmesini gerektiriyordu. Kurumsal kullanım sırasında ortaya çıkan bilgi gereksinimleri ise yalnızca metinsel dokümanlarla sınırlı kalmadı. Elektronik tablolar, görsel belgeler, veri tabanı sorguları ve dış servislerden elde edilen bilgiler farklı işleme biçimleri gerektirdi.
 
-Araştırma yöntemi üç aşamada uygulanmaktadır. Birinci aşamada literatür taraması yoluyla RAG, bilgi erişim, embedding modelleri, vektör veritabanları ve büyük dil modelleri incelenmektedir. İkinci aşamada sistem mimarisi tasarlanmakta ve her bileşenin sistem içindeki görevi belirlenmektedir. Üçüncü aşamada ise önerilen mimari, deneysel ölçütler aracılığıyla değerlendirilmeye uygun bir çerçeveye dönüştürülmektedir. Bu yapı, çalışmanın hem kuramsal hem de uygulamalı niteliğini desteklemektedir.
+Bu farklılık, araştırmanın kapsamını belirleyen önemli bir tasarım kararına yol açtı: her sorgunun başlangıçta sabit bir RAG işlem hattına gönderilmesi yerine, isteğin niteliğine ve izin verilen bilgi kaynaklarına göre işlem yolunun seçilmesi. Bir dokümandaki kuralın bulunması ile büyük bir veri kümesinde toplam veya sıralama hesaplanması aynı yöntemle güvenilir biçimde çözülemez. Ayrıca bazı sorular, birden fazla kaynaktan alınan kanıtların birlikte değerlendirilmesini gerektirir.
 
-Yöntemsel olarak çalışma, karşılaştırmalı analiz yaklaşımından da yararlanmaktadır. Embedding modelleri OpenAI Embeddings, BGE ve E5; vektör veritabanları Pinecone, ChromaDB, Weaviate ve Qdrant; büyük dil modeli seçenekleri ise GPT-4o ve Llama 3 bağlamında değerlendirilmektedir [Wang, 2022; Xiao, 2023; Meta AI, 2024; OpenAI, 2024]. Bu değerlendirme yapılırken doğruluk, hız, maliyet, dağıtım kolaylığı, gizlilik, Türkçe desteği ve ölçeklenebilirlik gibi ölçütler dikkate alınmaktadır. Böylece teknoloji seçimi yalnızca popülerlik temelinde değil, tez probleminin gereksinimleriyle uyumlu biçimde yapılmaktadır.
-
-\subsection{Sistem Mimarisi}
-
-Önerilen sistem mimarisi iki temel işlem hattından oluşmaktadır: indeksleme hattı ve sorgulama hattı. İndeksleme hattı, dokümanların sisteme alınması ve aramaya uygun vektör temsillerine dönüştürülmesi sürecini kapsar. Bu hatta kullanıcı veya yönetici tarafından yüklenen PDF dosyaları ayrıştırılır, metin içerikleri çıkarılır, temizlenir, anlamlı parçalara ayrılır, her parçaya metadata eklenir ve embedding modeli aracılığıyla vektör temsilleri üretilir. Oluşturulan vektörler, ilgili metin parçaları ve üst veri alanlarıyla birlikte vektör veritabanına kaydedilir.
-
-Sorgulama hattı ise kullanıcının doğal dilde soru sormasıyla başlar. Kullanıcı sorusu aynı embedding modeliyle vektörleştirilir ve vektör veritabanında en yakın komşu araması yapılır. Sistem, en yüksek benzerlik puanına sahip doküman parçalarını geri getirir. Geri getirilen parçalar, istem şablonu içinde yapılandırılarak büyük dil modeline aktarılır. Büyük dil modeli, yalnızca verilen bağlamdan yararlanarak cevap üretmeye yönlendirilir. Cevap, mümkünse kaynak doküman adı, sayfa numarası ve parça kimliği gibi bilgilerle birlikte kullanıcı arayüzünde sunulur.
-
-Mimari diyagramda soldan sağa doğru şu akış önerilmektedir: \textit{Doküman Yükleme} $\rightarrow$ \textit{PDF Ayrıştırma} $\rightarrow$ \textit{Chunking ve Metadata} $\rightarrow$ \textit{Embedding} $\rightarrow$ \textit{Vektör Veritabanı} $\rightarrow$ \textit{Kullanıcı Sorusu} $\rightarrow$ \textit{Retrieval} $\rightarrow$ \textit{Prompt Engineering} $\rightarrow$ \textit{LLM} $\rightarrow$ \textit{Kaynaklı Cevap}. Bu diyagram, sistemin hem veri hazırlama hem de cevap üretme boyutunu aynı çerçevede göstermelidir.
-
-\subsection{Doküman İşleme Süreci}
-
-Doküman işleme süreci, RAG sisteminin temel girdisini oluşturan ham dosyaların bilgi erişimine uygun biçime dönüştürülmesini sağlar. Bu süreçte amaç, doküman içeriğini yalnızca metin olarak çıkarmak değil, metnin bağlam bütünlüğünü koruyarak geri getirme aşamasında kullanılabilir temsil birimlerine dönüştürmektir. PDF dosyaları, sayfa düzeni, başlık yapısı, dipnotlar, tablolar ve çok sütunlu formatlar nedeniyle metin çıkarma açısından karmaşık olabilir [Manning, 2008].
-
-Bu çalışmada doküman işleme süreci üç alt aşamada ele alınmaktadır: PDF ayrıştırma, metin parçalama ve metadata oluşturma. Bu üç aşama birbirinden bağımsız görünse de sistem performansı açısından birlikte değerlendirilmelidir. Örneğin ayrıştırma sırasında sayfa numarası korunmazsa cevapların kaynak gösterilebilirliği zayıflar. Benzer şekilde chunking sırasında başlık ve paragraf ilişkisi bozulursa geri getirilen parçalar anlam bütünlüğünü kaybedebilir. Metadata eksikliği ise filtreleme, kaynak gösterme ve analiz süreçlerini sınırlandırır.
-
-\subsubsection{PDF Ayrıştırma (PDF Parsing)}
-
-PDF ayrıştırma, PDF dosyasında bulunan metin, sayfa yapısı ve mümkünse tablo gibi öğelerin çıkarılması işlemidir. PDF formatı, metni çoğu zaman belge mantığına göre değil, sayfadaki görsel konuma göre sakladığından ayrıştırma süreci hatalara açıktır. Satırların yanlış sırada çıkarılması, başlıkların gövde metnine karışması, dipnotların paragraf akışını bozması ve tabloların düz metne dönüşürken anlamını kaybetmesi sık karşılaşılan problemlerdir [Gao, 2023].
-
-Bu çalışmada PDF ayrıştırma sürecinde temel hedef, her sayfadaki metnin okunabilir ve bağlamsal olarak tutarlı biçimde çıkarılmasıdır. Ayrıştırılan her metin parçasına doküman adı, sayfa numarası, bölüm başlığı ve işlem zamanı gibi metadata alanları eklenmelidir. Taranmış PDF dosyaları söz konusu olduğunda optik karakter tanıma (OCR) gerekebilir; ancak bu tezde öncelikli kapsam, metin katmanı bulunan PDF dokümanlarıdır. \textbf{Yazar doğrulaması ve revizyon gerekli:} OCR gerektiren belgeler gelecek çalışma kapsamında değerlendirilebilir.
-
-PDF ayrıştırma kalitesi, sistemin tüm sonraki aşamalarını etkiler. Yanlış çıkarılan metinler embedding modeline hatalı girdi oluşturur. Bu nedenle ayrıştırma sonrası metin temizleme, boş satır düzenleme, kırık kelime birleştirme ve gereksiz üstbilgi-altbilgi temizleme adımları uygulanmalıdır. Özellikle akademik makalelerde kaynakça bölümleri, tablo başlıkları ve sayfa numaraları geri getirme sonuçlarında gürültü oluşturabileceğinden kontrollü biçimde işlenmelidir.
-
-\subsubsection{Metin Parçalama (Chunking / Bölütleme)}
-
-Chunking, uzun doküman metinlerinin embedding ve retrieval için uygun uzunlukta daha küçük parçalara ayrılmasıdır. Büyük dil modellerinin bağlam penceresi sınırlı olduğundan ve vektör araması genellikle belge yerine pasaj düzeyinde daha etkili çalıştığından chunking RAG sistemlerinin kritik bileşenidir [Lewis, 2020; Gao, 2023]. İyi tasarlanmış bir chunking stratejisi, hem anlamsal bütünlüğü korumalı hem de parçaların kullanıcı sorularıyla eşleşebilecek kadar odaklı olmasını sağlamalıdır.
-
-Bu çalışmada önerilen yaklaşım, sabit token uzunluğuna dayalı chunking ile yapısal chunking ilkelerinin birlikte kullanılmasıdır. Sabit uzunluk yaklaşımında metinler örneğin 400--800 token aralığında parçalara ayrılabilir. Ancak yalnızca sabit uzunluğa göre bölmek paragraf veya başlık bütünlüğünü bozabilir. Bu nedenle başlıklar, alt başlıklar, paragraflar ve madde işaretleri gibi yapısal ipuçları dikkate alınmalıdır. Ayrıca ardışık parçalar arasında belirli oranda örtüşme kullanılarak bağlam kopması azaltılabilir. Örneğin 600 tokenlık bir chunk için 80--120 token örtüşme uygulanabilir.
-
-Chunking stratejisinin başarısı deneysel olarak ölçülmelidir. Çok küçük chunk'lar yüksek precision sağlayabilir; ancak gerekli bağlamı eksik bırakarak recall değerini düşürebilir. Çok büyük chunk'lar ise recall değerini artırabilir fakat ilgisiz metinleri de bağlama dahil ederek cevap üretimini zayıflatabilir. Bu nedenle chunk boyutu, doküman türü ve soru karakteristiğine göre optimize edilmelidir.
-
-\subsubsection{Metadata (Üst Veri)}
-
-Metadata, her doküman parçasını tanımlayan ve sistemin arama, filtreleme, kaynak gösterme ve denetim süreçlerini destekleyen ek bilgilerdir. RAG sistemlerinde metadata yalnızca yardımcı bilgi değil, cevap güvenilirliğini artıran temel bir bileşendir. Örneğin doküman adı, sayfa numarası, bölüm başlığı, yüklenme tarihi, doküman türü, yazar, kurum ve chunk kimliği gibi alanlar kullanıcıya cevabın kaynağını göstermek için kullanılabilir [Gao, 2023].
-
-Metadata, retrieval aşamasında filtreleme amacıyla da kullanılabilir. Kullanıcı yalnızca belirli bir doküman türü, tarih aralığı veya kurum belgesi içinde arama yapmak isteyebilir. Bu durumda vektör benzerliği ile metadata filtreleri birlikte uygulanır. Ayrıca değerlendirme sürecinde hangi doküman parçalarının sıkça geri getirildiği, hangi kaynakların cevaplarda kullanıldığı ve hatalı cevapların hangi indeksleme sorunlarından kaynaklandığı metadata aracılığıyla analiz edilebilir.
-
-Bu çalışmada önerilen asgari metadata şeması şu alanlardan oluşmaktadır: \textit{document\_id}, \textit{document\_title}, \textit{file\_name}, \textit{page\_number}, \textit{section\_heading}, \textit{chunk\_id}, \textit{chunk\_index}, \textit{created\_at} ve \textit{source\_type}. Bu yapı, hem kaynak gösterilebilirlik hem de sistem bakım süreçleri açısından yeterli bir başlangıç düzeyi sunmaktadır.
-
-\subsection{Embedding Modelleri}
-
-Embedding modelleri, RAG sistemlerinde kullanıcı soruları ile doküman parçalarını aynı anlamsal vektör uzayına yerleştirerek semantik aramayı mümkün kılar. Bu çalışmada OpenAI Embeddings, BGE ve E5 model aileleri karşılaştırmalı olarak ele alınmaktadır. Karşılaştırmada çok dilli destek, Türkçe performans potansiyeli, kullanım kolaylığı, maliyet, yerel çalıştırma olanağı ve retrieval kalitesi gibi ölçütler dikkate alınmaktadır [Reimers, 2019; Wang, 2022; Xiao, 2023].
-
-OpenAI Embeddings, API üzerinden erişilen, yüksek kaliteli ve geliştirici deneyimi güçlü embedding modelleri sunar [OpenAI, 2024]. Bu modeller hızlı prototipleme ve üretim ortamına geçiş açısından avantajlıdır. Ancak veri dış servise gönderildiği için gizlilik ve maliyet faktörleri dikkate alınmalıdır. BGE modelleri, özellikle retrieval görevleri için optimize edilmiş açık model ailesi olarak öne çıkar [Xiao, 2023]. Yerel çalıştırma ve özelleştirme açısından avantaj sağlar. E5 modelleri ise metin eşleştirme ve çok dilli embedding görevlerinde yaygın kullanılan güçlü bir alternatif olarak değerlendirilebilir [Wang, 2022].
-
-\begin{table}[htbp]
-\centering
-\caption{Embedding Modellerinin Karşılaştırılması}
-\begin{tabular}{|l|c|c|c|}
-\hline
-Model & Boyut & Türkçe Desteği & Yerel Çalıştırma \\
-\hline
-OpenAI Embeddings & 1536 & Çok Yüksek & Hayır \\
-\hline
-BGE & 768 & Yüksek & Evet \\
-\hline
-E5 & 1024 & Yüksek & Evet \\
-\hline
-\end{tabular}
-\end{table}
-
-Bu tez bağlamında, gizlilik ve yerel dağıtım öncelikliyse BGE veya E5; hızlı geliştirme, kararlı API ve yüksek kalite öncelikliyse OpenAI Embeddings tercih edilebilir. Nihai seçim, deneysel geri getirme başarımı ve sistem gereksinimleri doğrultusunda yapılmalıdır.
-
-\subsection{Vektör Veritabanları}
-
-Vektör veritabanları, embedding modelleri tarafından üretilen yüksek boyutlu vektörleri saklayan ve benzerlik aramasını verimli biçimde gerçekleştiren sistemlerdir. RAG mimarisinde vektör veritabanı, doküman belleğinin operasyonel karşılığıdır. Kullanıcı sorgusu vektörleştirildiğinde, sistem bu vektöre en yakın doküman parçalarını vektör veritabanı üzerinden bulur. Bu süreçte yaklaşık en yakın komşu arama algoritmaları, indeks yapıları ve metadata filtreleme özellikleri önem taşır [Johnson, 2019; Gao, 2023].
-
-Bu çalışmada Pinecone, ChromaDB, Weaviate ve Qdrant karşılaştırılmaktadır. Pinecone, yönetilen bulut hizmeti olarak ölçeklenebilirlik ve operasyonel kolaylık sunar. ChromaDB, yerel geliştirme ve hızlı prototipleme için sade bir çözüm sağlar. Weaviate, semantik arama, schema yönetimi ve hibrit arama özellikleriyle kapsamlı bir platformdur. Qdrant ise açık kaynak yapısı, performansı ve filtreleme yetenekleriyle üretim ortamlarında güçlü bir alternatif olarak değerlendirilebilir.
-
-\begin{table}[htbp]
-\centering
-\caption{Vektör Veritabanlarının Karşılaştırılması}
-\begin{tabular}{|l|c|c|c|}
-\hline
-Veritabanı & Dağıtım & Ölçeklenebilirlik & Kullanım Kolaylığı \\
-\hline
-Pinecone & Bulut & Çok Yüksek & Yüksek \\
-\hline
-ChromaDB & Yerel & Orta & Çok Yüksek \\
-\hline
-Weaviate & Hibrit & Yüksek & Orta \\
-\hline
-Qdrant & Yerel/Bulut & Yüksek & Orta \\
-\hline
-\end{tabular}
-\end{table}
-
-Bu tez kapsamında prototipleme için ChromaDB, üretim ve yerel kontrol gerektiren senaryolar için Qdrant uygun seçenekler olarak değerlendirilmektedir. Bulut ölçeklenebilirliği ve operasyonel bakım kolaylığı öncelikliyse Pinecone tercih edilebilir. Hibrit arama ve schema tabanlı semantik uygulamalar için Weaviate güçlü bir alternatiftir.
-
-\subsection{Büyük Dil Modeli}
-
-RAG sisteminde büyük dil modeli, geri getirilen doküman parçalarını kullanarak kullanıcı sorusuna doğal dilde cevap üreten bileşendir. Bu çalışmada GPT-4o ve Llama 3 seçenekleri karşılaştırmalı olarak değerlendirilmektedir. GPT-4o; güçlü çok dilli üretim, talimat izleme, yapılandırılmış çıktı üretme ve geliştirici deneyimi açısından avantajlıdır [OpenAI, 2024]. Llama 3 ise açık ağırlıklı model ailesi olarak yerel çalıştırma, veri gizliliği ve özelleştirme olanakları sağlar [Meta AI, 2024].
-
-Bu tezde varsayılan uygulama tercihi, hızlı prototipleme ve yüksek cevap kalitesi hedeflendiğinde GPT-4o; veri gizliliği ve yerel çalıştırma önceliklendirildiğinde ise Llama 3 olarak belirlenebilir. Akademik bir tez uygulamasında iki aşamalı yaklaşım önerilmektedir: İlk aşamada GPT-4o ile referans kalite düzeyi oluşturulur; ikinci aşamada Llama 3 ile yerel çalıştırılabilir alternatifin performansı karşılaştırılır. Böylece sistemin hem ticari API tabanlı hem de açık model tabanlı uygulanabilirliği değerlendirilmiş olur.
-
-LLM seçiminin RAG sistemindeki etkisi yalnızca dil üretim kalitesiyle sınırlı değildir. Modelin bağlam penceresi, maliyeti, gecikmesi, Türkçe yanıt kalitesi, kaynaklara sadık kalma davranışı ve istemleri takip etme başarısı da önemlidir. Bu nedenle büyük dil modeli, retrieval kalitesiyle birlikte değerlendirilmelidir. En iyi LLM dahi yanlış bağlamla beslendiğinde hatalı cevap üretebilir; buna karşılık daha küçük bir model, doğru ve odaklı bağlam sağlandığında yeterli performans gösterebilir [Gao, 2023; Ji, 2023].
-
-\begin{table}[htbp]
-\centering
-\caption{GPT-4o ve Llama 3 Karşılaştırması}
-\label{tab:llm_comparison}
-\begin{tabular}{|l|c|c|}
-\hline
-\textbf{Özellik} & \textbf{GPT-4o} & \textbf{Llama 3 (8B/70B)} \\
-\hline
-Türkçe Desteği & Çok Yüksek & Yüksek \\
-\hline
-API Maliyeti & \$2.5 / 1M token & Ücretsiz (yerel) \\
-\hline
-Veri Gizliliği & Dış servise gider & Yerel, tam kontrol \\
-\hline
-Donanım İhtiyacı & Yok (API) & Yüksek (GPU gerekir) \\
-\hline
-Kurulum Kolaylığı & Çok Kolay (API) & Karmaşık \\
-\hline
-Cevap Kalitesi & Çok Yüksek & Yüksek \\
-\hline
-Özelleştirme İmkanı & Düşük & Yüksek \\
-\hline
-\end{tabular}
-\end{table}
-
-Sonuç olarak bu çalışmanın yöntemsel tercihi, modüler ve değiştirilebilir bir RAG mimarisi kurmak üzerine temellendirilmektedir. Embedding modeli, vektör veritabanı ve büyük dil modeli bağımsız bileşenler olarak tasarlandığında sistem farklı maliyet, gizlilik ve performans gereksinimlerine göre uyarlanabilir. Bu yaklaşım, akademik araştırma açısından karşılaştırmalı deney yapmayı; uygulama açısından ise sürdürülebilir ve genişletilebilir bir sistem geliştirmeyi mümkün kılar.
-
+Şekil~\ref{fig:arch-evolution}, araştırmanın genişleyen kapsamını göstermektedir. Bu aşamalar kesin bir sürüm veya geliştirme takvimi değildir; araştırma probleminin farklı boyutlarının mimariye dahil edilmesini özetlemektedir.
 
 \begin{figure}[htbp]
 \centering
-\fbox{\parbox{0.88\textwidth}{\centering Şekil 3.1 için diyagram yer tutucusu: İndeksleme Hattı ve Sorgulama Hattı}}
-\caption{Bu şekil, RAG mimarisindeki indeksleme ve sorgulama hatlarını ayrı süreçler olarak göstermektedir. İndeksleme hattında PDF ayrıştırma, chunk oluşturma, metadata ekleme ve embedding üretimi yer alır. Sorgulama hattında kullanıcı sorusu vektörleştirilir, benzer chunklar bulunur, prompt hazırlanır ve LLM tarafından kaynak destekli cevap üretilir. Süreçler modülerdir ve ayrıca deneysel değerlendirmeye temel oluşturur.}
-\label{fig:indexing_query_pipelines}
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum width=3.8cm,minimum height=1.0cm,fill=gray!7}]
+\node[box,fill=blue!8] (a) at (0,0) {Doküman tabanlı\\RAG};
+\node[box] (b) at (4.6,0) {Çok modlu\\doküman işleme};
+\node[box] (c) at (9.2,0) {Araç çağırma\\ve MCP};
+\node[box] (d) at (9.2,-1.8) {Semantik veri\\analitiği};
+\node[box] (e) at (4.6,-1.8) {Kanıt değerlendirme\\ve yeniden planlama};
+\node[box,fill=green!10] (f) at (0,-1.8) {Bütünleşik\\kurumsal ajan};
+\draw[->,thick] (a) -- (b);
+\draw[->,thick] (b) -- (c);
+\draw[->,thick] (c) -- (d);
+\draw[->,thick] (d) -- (e);
+\draw[->,thick] (e) -- (f);
+\end{tikzpicture}
+\caption{Araştırmanın başlangıçtaki RAG kapsamından bütünleşik ajan mimarisine genişlemesi (yazarın kavramsal çizimi).}
+\label{fig:arch-evolution}
 \end{figure}
 
-\textbf{Bölüm 3 için önerilen şekil ve tablolar:}
-\begin{itemize}
-    \item \textbf{Şekil 3.1:} İndeksleme ve sorgulama hatlarını ayrı renklerle gösteren uçtan uca RAG sistem mimarisi diyagramı.
-    \item \textbf{Tablo 3.1:} OpenAI Embeddings, BGE ve E5 modellerinin kalite, maliyet, gizlilik ve yerel çalıştırma açısından karşılaştırılması.
-    \item \textbf{Tablo 3.2:} Pinecone, ChromaDB, Weaviate ve Qdrant vektör veritabanlarının dağıtım modeli, ölçeklenebilirlik ve kullanım senaryosu açısından karşılaştırılması.
-\end{itemize}
+Yerel model kullanımı, araştırma sürecinde veri gizliliği açısından ele alınan seçeneklerden biridir. Araştırmacının geliştirme gözlemlerine göre bazı görevlerde yerel modellerin yanıt kalitesi ve kaynak gereksinimi, farklı model sağlayıcılarının da değerlendirildiği bir tasarıma geçilmesini gerektirmiştir. Bu gözlemler belirli bir model ailesinin sistematik olarak daha iyi veya daha kötü olduğuna ilişkin ölçülmüş sonuçlar değildir. Bu nedenle mimari, model sağlayıcısının seçimini uygulama işlevlerinden ayırmayı ve veri aktarımını ayrı bir politika denetimine tabi tutmayı hedeflemektedir.
 
+\subsection{Mimari Gereksinimler ve Tasarım Kararları}
 
+Sistem gereksinimleri yalnızca işlevlerin yerine getirilmesiyle sınırlı değildir. Bilginin güvenli biçimde alınması, sonucun kaynakla ilişkilendirilmesi, hata durumunda davranışın belirlenmesi ve kaynak tüketiminin sınırlandırılması birlikte ele alınmalıdır. Tablo~\ref{tab:arch-requirements}, temel gereksinimler ile karşılık gelen mimari tasarım kararlarını ilişkilendirmektedir. Tablo bir başarı ölçümü veya tamamlanmış özellik listesi değildir.
+
+\begin{longtable}{L{0.26\textwidth}L{0.36\textwidth}L{0.28\textwidth}}
+\caption{Mimari gereksinimler ve ilişkili tasarım kararları}\label{tab:arch-requirements}\\
+\toprule
+\textbf{Gereksinim} & \textbf{Tasarım kararı} & \textbf{Değerlendirme konusu}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Gereksinim} & \textbf{Tasarım kararı} & \textbf{Değerlendirme konusu}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{Devamı sonraki sayfadadır.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+Kaynak seçimi & Sorguya göre araç veya erişim yolunun belirlenmesi & Uygun kaynağın seçilmesi.\\
+Model bağımsızlığı & Yönlendirme, planlama ve yanıt modeli rollerinin ayrılması & Model değişiminin davranışa etkisi.\\
+Veri gizliliği & Sınıflandırma, izin denetimi ve maskeleme & Yetkisiz veri aktarımının önlenmesi.\\
+Araç entegrasyonu & Araç kataloğu, şema denetimi ve bağlantı yönetimi & Yetkili ve geçerli çağrılar.\\
+Kanıt işleme & Kaynak kapsamı ve sonuç niteliğinin korunması & İlgililik, kapsam ve tutarlılık.\\
+Uyarlamalı planlama & Hata veya eksik kanıta bağlı yeniden planlama & Tamamlanan görev ve durdurma davranışı.\\
+Sayısal doğruluk & Veri tabanı ve belirleyici hesaplama araçları & Beklenen sonuçla eşleşme.\\
+Maliyet denetimi & Çağrı, süre ve bağlam sınırları & Token, gecikme ve kaynak tüketimi.\\
+Genişletilebilirlik & Modüler kaynak ve araç sözleşmeleri & Yeni bileşenlerin entegrasyonu.\\
+İzlenebilirlik & İstek ve işlem düzeyinde tanılama & Kaynak ve yürütme kaydının yeterliliği.\\
+\end{longtable}
+
+Birinci tasarım ilkesi, bilgi erişimi ile yanıt üretiminin ayrı sorumluluklar olarak ele alınmasıdır. İkinci ilke, modelin ürettiği isteğin araç yürütme yetkisi olarak kabul edilmemesidir. Üçüncü ilke, kanıtın ilgili olması ile kanıtın yeterli olması arasındaki ayrımın korunmasıdır. Son olarak, güvenlik ve maliyet denetimi yalnızca yanıt üretiminden sonra uygulanacak işlemler değil, bütün istek yaşam döngüsü boyunca ele alınacak tasarım konularıdır.
+
+\subsection{Sistemin Genel Mantıksal Mimarisi}
+
+Sistem, istemci arayüzü, uygulama arayüzü, ajan orkestrasyonu, bilgi erişimi ve araç yürütme, kanıt işleme ile yanıt üretimi sorumlulukları etrafında düzenlenmektedir. Bu işlevlerin her biri ayrı bir ağ servisi veya ayrı bir graf düğümü olmak zorunda değildir. Şekil~\ref{fig:arch-overview}, mantıksal sorumlulukları özetlemekte; gerçek yürütme grafı bir sonraki alt bölümde açıklanmaktadır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},nodebox/.style={draw,rounded corners=2pt,align=center,minimum height=0.86cm,fill=white},wide/.style={nodebox,minimum width=10.5cm}]
+\node[wide,fill=blue!8] (ui) at (0,0) {Kullanıcı arayüzü};
+\node[wide] (api) at (0,-1.35) {Uygulama API'si ve kullanıcı bağlamı};
+\node[wide,fill=blue!8] (agent) at (0,-2.7) {Ajan orkestrasyonu: yönlendirme ve planlama};
+\node[nodebox,minimum width=2.6cm] (rag) at (-4.2,-4.2) {Doküman\\erişimi};
+\node[nodebox,minimum width=2.6cm] (sql) at (-1.4,-4.2) {Semantik\\analitik};
+\node[nodebox,minimum width=2.6cm] (tool) at (1.4,-4.2) {MCP / HTTP\\araçları};
+\node[nodebox,minimum width=2.6cm] (calc) at (4.2,-4.2) {Yerel\\hesaplama};
+\node[wide,fill=green!9] (evidence) at (0,-5.7) {Kanıt kapsamı, kaynak bilgisi ve sonuç işleme};
+\node[wide] (answer) at (0,-7.05) {Yanıt oluşturma ve doğrulama};
+\node[wide,fill=green!9] (final) at (0,-8.4) {Kullanıcı yanıtı ve kaynaklar};
+\draw[->,thick] (ui) -- (api);
+\draw[->,thick] (api) -- (agent);
+\draw[->] (agent.south) -- (rag.north);
+\draw[->] (agent.south) -- (sql.north);
+\draw[->] (agent.south) -- (tool.north);
+\draw[->] (agent.south) -- (calc.north);
+\draw[->] (rag.south) -- (evidence.north);
+\draw[->] (sql.south) -- (evidence.north);
+\draw[->] (tool.south) -- (evidence.north);
+\draw[->] (calc.south) -- (evidence.north);
+\draw[->,thick] (evidence) -- (answer);
+\draw[->,thick] (answer) -- (final);
+\draw[dashed,gray!75,rounded corners=4pt] (-6.0,-8.98) rectangle (6.0,-0.77);
+\node[align=center,font=\footnotesize,fill=white] at (0,-9.22) {Kesikli sınır: tüm aşamalara yayılan gizlilik, yetki ve izlenebilirlik denetimi};
+\end{tikzpicture}
+\caption{Sistemin mantıksal sorumlulukları ve veri akışının genel görünümü (yazarın çizimi).}
+\label{fig:arch-overview}
+\end{figure}
+
+\textbf{İstemci ve uygulama API'si.} Kullanıcının doğal dildeki isteği uygulama tarafından alınır ve kimliği doğrulanmış kullanıcı bağlamıyla ilişkilendirilir. İstek yaşam döngüsündeki durum bilgileri ve yanıt, istemciye iletilir. Kullanıcı arayüzü erişim yetkisinin kaynağı olarak değil, sunum katmanı olarak ele alınmaktadır.
+
+\textbf{Ajan orkestrasyonu.} Orkestrasyon katmanı, kullanıcı isteğinin niteliğine göre mevcut ve izin verilen araçların değerlendirilmesini, gerekli işlem adımlarının seçilmesini ve yürütme durumunun takip edilmesini sağlar. Sistem her soru için mutlaka bir dış araç çağırmak zorunda değildir; ancak bilgiye bağlı bir isteğin araç sonucu olmadan tamamlandığı varsayılmamalıdır.
+
+\textbf{Bilgi erişimi ve araç yürütme.} Doküman araması, yapılandırılmış veri sorguları ve dış araçlar ortak karar sürecine bağlanır. İncelenen kaynaklarda araç kataloğu, araç giriş ve çıkış şemaları, HTTP ve MCP bağlantı yönetimi ile semantik veri sorgulama bileşenleri bulunmaktadır. Doküman indeksleme ve görsel içerik çıkarma işlemleri ise doküman işleme hattının sorumluluğudur.
+
+\textbf{Kanıt ve yanıt işleme.} Araç çağrısından dönen veriler, kaynak ve erişim bağlamlarıyla birlikte değerlendirilir. Kaynak kodunda kanıt kapsamı, yetki durumu, sonuç doğrulama durumu ve kaynak referansları için ayrı alanlar bulunmaktadır. Sayısal değer ve tablo içeriğinin dil modelinin serbest metin üretimi nedeniyle değiştirilmemesi kritik bir gereksinimdir. Bunun bütün veri türlerinde başarıyla sağlandığına ilişkin sonuçlar statik incelemeden çıkarılamaz.
+
+\textbf{Gizlilik ve denetim.} Veri koruma mekanizmaları model çağrıları, araç girdileri ve çıktıların işlenmesi boyunca uygulanacak biçimde ele alınmıştır. Maskeleme veya veri aktarımına ilişkin karar, ilgili bilgi sınıflandırması ve hedef model bağlamıyla birlikte değerlendirilir. Bu mekanizmalarla ilgili ayrıntılı güvenlik modeli Bölüm~10'da ele alınacaktır.
+
+\subsection{İstek Yaşam Döngüsü ve Yürütme Grafı}
+
+İncelenen uygulama kaynaklarında ajan yürütme akışı, LangGraph ile tanımlanan üç temel düğümden oluşmaktadır: ajan karar düğümü, araç yürütme düğümü ve yanıt sağlayıcı düğüm. İlk karar aşaması yönlendirme rolündeki modelle; sonraki planlama aşamaları ise planlama rolündeki modelle ilişkilendirilmektedir. Dolayısıyla yönlendirme ve planlama, iki ayrı model rolü olmakla birlikte graf üzerinde zorunlu olarak iki ayrı düğüm değildir.
+
+Şekil~\ref{fig:arch-execution} bu yürütme yapısının sadeleştirilmiş görünümünü sunmaktadır. Ajan kararı araç çalıştırmayı gerektirebilir veya uygun durumda yanıt aşamasına doğrudan geçebilir. Araç düğümünde kalan işlemler yürütülebilir ya da elde edilen kanıt yeniden değerlendirilmek üzere ajan düğümüne dönülebilir. Sınırlar dolduğunda veya devam koşulları sağlanmadığında yanıt sağlayıcı aşamasına geçilir. Yanıt aşamasına geçilmesi, isteğin mutlaka başarıyla tamamlandığı anlamına gelmez.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=3pt,align=center,minimum width=4.1cm,minimum height=1.05cm,fill=gray!7}]
+\node[stage] (start) at (0,0) {Başlangıç};
+\node[stage,fill=blue!8] (agent) at (0,-1.65) {Ajan karar düğümü\\Router / Planner};
+\node[stage,fill=orange!9] (tool) at (0,-4.0) {Araç yürütme\\ve kanıt işleme};
+\node[stage,fill=green!10] (ans) at (0,-6.45) {Yanıt sağlayıcı\\ve sonuç değerlendirme};
+\node[stage] (end) at (0,-8.05) {Tamamlanma\\veya sınırlı yanıt};
+\draw[->,thick] (start) -- (agent);
+\draw[->,thick] (agent) -- node[right,align=left,font=\footnotesize] {Araç seçildi} (tool);
+\draw[->,thick] (tool) -- node[right,align=left,font=\footnotesize] {Yanıt aşamasına\\geçiş} (ans);
+\draw[->,thick] (ans) -- (end);
+\draw[->,thick] (agent.east) -- (5.45,-1.65) -- node[right,align=left,font=\footnotesize] {Araç gerekmiyor\\veya devam edilemiyor} (5.45,-6.45) -- (ans.east);
+\draw[->,thick] (tool.north west) -- (-4.7,-3.45) -- node[left,align=center,font=\footnotesize] {Yeni plan\\gerekiyor} (-4.7,-1.65) -- (agent.west);
+\draw[->] (tool.south west) -- (-3.9,-4.75) -- (-3.9,-4.0) -- node[above,font=\footnotesize] {Kalan araçlar} (tool.west);
+\end{tikzpicture}
+\caption{Kaynak kodunda incelenen üç düğümlü yürütme grafının basitleştirilmiş gösterimi (yazarın çizimi).}
+\label{fig:arch-execution}
+\end{figure}
+
+İstek yaşam döngüsünün işlevsel aşamaları aşağıdaki şekilde özetlenebilir:
+
+\begin{enumerate}
+\item İstek, doğrulanmış kullanıcı ve konuşma bağlamıyla ilişkilendirilir; kullanılabilir araçlar belirlenir.
+\item İlk kararda isteğe uygun işlem türü ve gerekirse araç seçimi oluşturulur.
+\item Seçilen aracın girişleri ve yürütme koşulları değerlendirilir. İşlem yetkili kapsamda yürütülür veya hata durumu kaydedilir.
+\item Alınan sonuç ve kaynak bilgileri istek durumuna dahil edilir. Kanıt eksikliği, hata veya devam eden araç ihtiyacı varsa yeniden planlama değerlendirilebilir.
+\item Yürütme sınırları ve elde edilen kanıt dikkate alınarak yanıt aşamasına geçilir. Geçerli sonuçların sunulması, açıklama istenmesi veya yeterli kanıt bulunmadığının bildirilmesi farklı olası çıktılardır.
+\end{enumerate}
+
+Kaynak incelemesinde planlama adımı sayısı, araç yürütmeleri ve model çağrıları için üst sınırlar ile iptal koşulları saptanmıştır. Bu sınırlar, yeniden planlamanın sonsuz bir döngüye dönüşmesini önlemeye yöneliktir. Durum geçişlerinin hata, eksik sonuç, bekleyen araçlar ve yeterlilik göstergeleriyle ilişkisi bölümün sonraki uygulama açıklamalarında ayrıntılandırılacaktır. Gerçek sorguların kaç adımda başarıyla tamamlandığı ayrıca deneylerle ölçülmelidir.
+
+\subsection{Modelden Bağımsız Mimari}
+
+Tek bir dil modelinin bütün işlevler için zorunlu tutulması, model seçiminin değiştirilmesini ve farklı görev profillerine göre maliyet yönetimini güçleştirebilir. Araştırma sisteminde model sağlayıcısı ve model tanımlayıcısının rol bazında yapılandırılabilmesi için ortak bir model oluşturma ve çalışma zamanı yapılandırma katmanı bulunmaktadır. İncelenen kaynaklarda üç bağımsız metin modeli rolü belirlenmiştir: yönlendirme (Router), planlama (Planner) ve yanıt üretimi (Answer).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=3.7cm,minimum height=0.95cm,fill=white}]
+\node[box,minimum width=11.6cm,fill=blue!8] (roles) at (0,0) {Çalışma zamanı rol yapılandırması};
+\node[box] (r) at (-4.2,-1.65) {Router\\ilk karar};
+\node[box] (p) at (0,-1.65) {Planner\\yeniden planlama};
+\node[box] (a) at (4.2,-1.65) {Answer\\yanıt üretimi};
+\node[box,minimum width=11.6cm] (factory) at (0,-3.45) {Ortak model adaptörü ve yetenek denetimi};
+\node[box,fill=green!9,minimum width=5.0cm] (local) at (-3.05,-5.1) {Yerel model çalışma ortamı};
+\node[box,fill=green!9,minimum width=5.0cm] (cloud) at (3.05,-5.1) {Harici model sağlayıcıları};
+\draw[->] (roles.south) -- (r.north);
+\draw[->] (roles.south) -- (p.north);
+\draw[->] (roles.south) -- (a.north);
+\draw[->] (r.south) -- (factory.north);
+\draw[->] (p.south) -- (factory.north);
+\draw[->] (a.south) -- (factory.north);
+\draw[->] (factory.south) -- (local.north);
+\draw[->] (factory.south) -- (cloud.north);
+\end{tikzpicture}
+\caption{Model rollerinin çalışma zamanı yapılandırması üzerinden ayrılması (yazarın çizimi).}
+\label{fig:arch-model-roles}
+\end{figure}
+
+Bu üç rol aynı modeli kullanabileceği gibi farklı model yapılandırmalarına da bağlanabilir. Akıl yürütme yetenekleri (thinking veya reasoning) modelin ve sağlayıcının desteklediği seçeneklere bağlıdır; kaynak incelemesinde bunların ayrı, zorunlu bir dördüncü graf düğümü olarak tanımlanmadığı görülmüştür. Görsel-dil modelleri ve embedding modelleri ise doküman işleme ile bilgi erişim hatlarının özel ihtiyaçlarına karşılık gelen bileşenlerdir. Dolayısıyla modelden bağımsız tasarım, bütün modellerin veya sağlayıcıların işlevsel açıdan özdeş olduğu anlamına gelmez.
+
+Model değişimi sırasında yapılandırılmış çıktı, bağlam kapasitesi, araç şemasını takip etme, uç nokta uyumluluğu ve güvenlik politikaları gibi koşullar dikkate alınmalıdır. Yerel model veya harici model seçimi yalnızca fiyata indirgenmemeli; izin verilen veri sınıfı, yanıt kalitesi, hesaplama kaynakları ve gecikme birlikte değerlendirilmelidir. Bu ayrımın deneysel etkileri Bölüm~11 ve Bölüm~13'te araştırılacaktır.
+
+\subsection{Bilgi Kaynağı Seçimi ve Araç Sözleşmeleri}
+
+Bilgiye erişim yolunun seçilmesi kullanıcı isteğinin anlamsal niteliğiyle ilişkilidir. Tablo~\ref{tab:arch-routing} örnek bilgi ihtiyaçları ile olası işlem yollarını göstermektedir. Örnekler varsayımsaldır ve herhangi bir gerçek kurumsal kayıt veya test sonucu içermez.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Bilgi ihtiyaçlarına göre örnek işlem yolları}
+\label{tab:arch-routing}
+\begin{tabular}{L{0.49\textwidth}L{0.41\textwidth}}
+\toprule
+\textbf{Örnek soru} & \textbf{Olası erişim ve işlem yolu}\\
+\midrule
+Bir kurum politikasındaki başvuru koşulları nelerdir? & Doküman araması ve kaynak destekli yanıt.\\
+Geçen ay toplam çalışma süresi nedir? & Semantik veri erişimi ve veri tabanı hesaplaması.\\
+Bu çizimde hangi bileşenler bulunuyor? & Görsel içerik işleme ve belge kanıtına erişim.\\
+Elektronik tablodaki değerlerin ortalaması nedir? & Yapılandırılmış dosya erişimi ve hesaplama.\\
+Bir dış sistemdeki yetkili kayıtlar nelerdir? & İzin verilen MCP veya HTTP aracı.\\
+Hangi kayıtlar belgede tanımlanan sınırı aşıyor? & Doküman kanıtı, yapılandırılmış veri ve karşılaştırma.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Araç kataloğu, işlem kimlikleri, açıklamalar, girdi ve çıktı şemaları gibi bilgi sağlayan bir soyutlama katmanıdır. Modelin bir aracı seçmesi, aracın çalıştırılmasına doğrudan izin vermez. Kullanıcı bağlamı, bağlantı yetkileri ve girdi doğrulaması yürütme sürecinde ayrıca değerlendirilmelidir. İncelenen kaynaklarda kullanıcıya bağlı erişim belirteçlerinin ve yenileme belirteçlerinin yönetilmesine yönelik bağlantı bileşenlerinin bulunması, dış araç entegrasyonunun yalnızca bir model çağrısından ibaret olmadığını göstermektedir.
+
+Farklı araçlar farklı sonuç yapıları üretir. Bir doküman aramasının çıktısı pasaj ve kaynak referansı; bir analitik sorgunun çıktısı satır ve sütunlardan oluşan veri; bir hesaplama aracının çıktısı ise sayısal sonuç olabilir. Bu nedenle kanıtın kaynağı, türü, kapsamı, izin durumu ve işlem sonucu birbirinden ayrılarak ele alınmalıdır. Kanıtların birleştirilmesi için kaynak kodunda ilgili işleme ve sunum bileşenleri bulunmaktadır; ancak çok kaynaklı işlemlerin hangi senaryolarda doğru ve eksiksiz sonuç verdiği henüz sistematik olarak gösterilmemiştir. Bölüm~8 bu problemi ayrıca inceleyecektir.
+
+\subsection{Teknolojik Bileşenler ve Dağıtım Görünümü}
+
+Uygulama kaynakları ve dağıtım yapılandırması, ön yüz, arka uç, doküman işleyici ve kalıcı veri hizmetlerinden oluşan modüler bir yazılım düzeni göstermektedir. Tablo~\ref{tab:arch-stack} doğrulanabilen teknoloji bileşenlerinin görevlerini özetler. Burada dağıtım yapılandırmasında tanımlanan bir servisin gerçek bir üretim ortamında kesintisiz çalıştığı veya belirli kapasite değerlerine ulaştığı iddia edilmemektedir.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{İncelenen teknoloji bileşenleri ve sistemdeki görevleri}
+\label{tab:arch-stack}
+\begin{tabular}{L{0.31\textwidth}L{0.59\textwidth}}
+\toprule
+\textbf{Bileşen} & \textbf{Görev}\\
+\midrule
+React ve Vite & Kullanıcı arayüzü ve etkileşim.\\
+NestJS / TypeScript & Uygulama API'si ve arka uç işlevleri.\\
+LangGraph & Durum tabanlı ajan iş akışı.\\
+PostgreSQL ve pgvector & Kalıcı veri ve vektör temsilleri.\\
+Redis & Kuyruk ve ilgili çalışma zamanı altyapısı.\\
+Doküman işleyici & Arka planda belge işleme görevleri.\\
+Ollama (isteğe bağlı) & Yerel model çalışma ortamı.\\
+MCP ve HTTP istemcileri & Dış kaynak ve araç entegrasyonu.\\
+Docker Compose ve Nginx & Servislerin dağıtım düzeni ve ters vekil sunucu.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=3.3cm,minimum height=1.0cm,fill=white}]
+\node[box,fill=blue!8] (browser) at (0,0) {Kullanıcı tarayıcısı};
+\node[box,minimum width=5.8cm] (web) at (0,-1.65) {Ön yüz ve Nginx};
+\node[box,minimum width=5.8cm,fill=blue!8] (api) at (0,-3.3) {Arka uç API / Ajan};
+\node[box] (worker) at (-4.7,-5.15) {Doküman işleyici};
+\node[box] (redis) at (0,-5.15) {Redis};
+\node[box] (pg) at (4.7,-5.15) {PostgreSQL\\ve pgvector};
+\node[box,minimum width=4.8cm,fill=green!9] (local) at (-3.35,-7.25) {İsteğe bağlı yerel model};
+\node[box,minimum width=4.8cm] (external) at (3.35,-7.25) {Yetkili harici model\\ve araç servisleri};
+\draw[<->,thick] (browser) -- (web);
+\draw[<->,thick] (web) -- (api);
+\draw[<->] (api) -- (redis);
+\draw[<->] (api) -- (pg);
+\draw[<->] (worker) -- (redis);
+\draw[<->] (worker.south) -- (-4.7,-6.05) -- (4.7,-6.05) -- (pg.south);
+\draw[<->] (api.west) -- (-6.9,-3.3) -- (-6.9,-7.25) -- (local.west);
+\draw[<->] (api.east) -- (6.9,-3.3) -- (6.9,-7.25) -- (external.east);
+\draw[dashed,gray!70,rounded corners=4pt] (-6.5,-6.55) rectangle (6.5,-0.95);
+\end{tikzpicture}
+\caption{Dağıtım yapılandırmasından soyutlanan servis görünümü; ağ adresleri ve kurum bilgileri gösterilmemiştir (yazarın çizimi).}
+\label{fig:arch-deployment}
+\end{figure}
+
+Doküman işleme işlerinin ayrı bir işleyici tarafından yürütülmesi, uzun süren dosya işleme adımlarının kullanıcı isteğine hizmet eden API akışından ayrılmasına olanak tanır. Kuyruk ve kalıcı veri katmanları, hazırlanan doküman içeriğinin saklanması ile işlem durumlarının takip edilmesini destekler. Sorgu sırasında mevcut doküman temsillerinden yararlanılması, her yeni kullanıcı isteği için belgelerin yeniden ayrıştırılmasını gerektirmeyen bir düzen sunar.
+
+Yerel model çalışma ortamı isteğe bağlı bir dağıtım bileşeni olarak ele alınır. Harici model ve araç servislerine bağlantı ise erişim yetkisi ve veri aktarım politikasına bağlıdır. Şekil~\ref{fig:arch-deployment}, servis sorumluluklarını göstermektedir; gerçek sunucu topolojisi, ağ yerleşimi, ölçekleme kapasitesi veya güvenlik sınırlarına ilişkin bir altyapı envanteri değildir.
+
+\subsection{Araştırma Yöntemi ve Değerlendirme Sınırları}
+
+Hevner ve arkadaşları [2004] tarafından açıklanan tasarım bilimi araştırması (Design Science Research), bir probleme yönelik yapay bir ürünün tasarlanmasını, uygulanmasını ve değerlendirilmesini araştırma sürecinin parçası olarak ele alır. Bu tezde araştırma nesnesi, çok kaynaklı bilgi erişimini ve model kullanımını ortak bir ajan mimarisinde birleştiren yazılım sistemidir. Yöntemsel çerçeve şu adımlar üzerinden yapılandırılmıştır:
+
+\begin{enumerate}
+\item Doküman tabanlı bilgi erişimi ile başlayan problem alanının ve kurumsal gereksinimlerin tanımlanması.
+\item İlgili literatürün incelenmesi ve mimari tasarım kararlarının belirlenmesi.
+\item Bileşenlerin geliştirilmesi ve pratik kullanım senaryolarında karşılaşılan sorunların kaydedilmesi.
+\item Erişim, araç kullanımı, veri gizliliği ve yanıt kapsamı sorunlarına göre mimarinin yinelemeli biçimde gözden geçirilmesi.
+\item Doğrulanabilir deney koşulları altında sistemin değerlendirilmesi ve sınırlılıklarının açıklanması.
+\end{enumerate}
+
+Araştırma yöntemi, sistemin her özelliğinin tamamlandığı varsayımına dayanmaz. Kaynak kodunda gözlemlenebilen bileşenler, araştırmacının uygulama gözlemleri ve henüz deneysel doğrulama gerektiren performans iddiaları ayrı kanıt türleri olarak ele alınacaktır. Örneğin yeniden planlama geçişlerinin kodda bulunması, her eksik yanıtın düzeltildiğini göstermez. Benzer şekilde gizlilik politikası ve maskeleme işlevlerinin bulunması, veri sızıntısının tüm koşullarda engellendiğinin kanıtı değildir.
+
+İzleyen bölümlerde önce doküman işleme ve RAG bileşenleri, ardından araç entegrasyonu ve semantik veri erişimi ayrıntılı olarak açıklanacaktır. Ajan orkestrasyonu, çok kaynaklı kanıt işleme, yeniden planlama, veri güvenliği ve maliyet yönetimi ayrı bölümlerde incelenecek; deneysel değerlendirme ise yalnızca ölçüm kayıtları ve doğrulanabilir test koşullarıyla desteklenen sonuçları içerecektir.
