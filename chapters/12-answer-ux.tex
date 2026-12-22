@@ -1,2 +1,181 @@
 \section{Yanıt Üretimi ve Kullanıcı Deneyimi}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:answer-ux}
+
+Bir kurumsal yapay zekâ ajanının teknik yetenekleri, kullanıcıya güvenilir ve anlaşılabilir bir biçimde sunulmalıdır. Bu bölümde geliştirilen arayüzün cevap üretimi, veri görselleştirme, kademeli çıktı sunumu, belge yönetimi, arka plan işleme ve model ayarları ile kimlik doğrulama işlevleri açıklanmaktadır. Kuruma ait gerçek ekran görüntüleri veya veriler yerine, incelenen uygulama bileşenlerinden türetilen kavramsal arayüz gösterimleri kullanılmıştır.
+
+\subsection{Yanıt mühendisliği ve yapılandırılmış sonuçlar}
+
+Geliştirme sürecinde bazı analitik araçların doğru sonuç döndürmesine rağmen, cevap modelinin sonuçların tamamını metne aktarmaması önemli bir sorun olmuştur. Kullanıcının belirli sayıda satır istediği durumda, verinin yalnızca bir bölümünü göstermek veya model tarafından yeni satırlar oluşturmak hatalıdır. Bu nedenle kaynak verinin kapsamı ve cevap üretim aşaması ayrı ele alınmıştır.
+
+Uygulamada belirli uygunluk koşulları altında yetkili tam satırların deterministik biçimde sunulması desteklenmektedir. Bu yöntem, modelin her satırı yeniden üretmesi yerine, kaynak sonuçların belirlenmiş alanları üzerinden tablo oluşturulmasına olanak verir. Yalnızca bir bölümünün elde edildiği sonuç için tam liste iddiasında bulunulmamalıdır. Cevap katmanında hesaplamaya uygun kanıtlar ile model tarafından açıklanması gereken metinler de ayrılmaktadır.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=43mm,minimum height=12mm}]
+\node[b,text width=60mm] (a) at (0,0) {Yetkili araç sonuçları\\ve kanıt denetimi};
+\node[b] (b) at (-3.1,-2) {Deterministik\\sonuç biçimlendirme};
+\node[b] (c) at (3.1,-2) {Gerekli durumlarda\\model ile açıklama};
+\node[b,text width=64mm] (d) at (0,-4) {Cevap ve kaynaklar\\gizlilik ve kapsam kontrolü};
+\node[b,text width=64mm] (e) at (0,-6) {Kullanıcı arayüzü\\metin, tablo, grafik};
+\draw[->] (a) -- (b); \draw[->] (a) -- (c);
+\draw[->] (b) -- (d); \draw[->] (c) -- (d); \draw[->] (d) -- (e);
+\end{tikzpicture}
+\caption{Cevap üretimindeki deterministik ve model tabanlı işleme yollarının sadeleştirilmiş gösterimi.}
+\end{figure}
+
+Bu ayrım tüm analitik satırların ayrı bir yapılandırılmış veri kanalıyla her zaman istemciye aktarıldığını ifade etmez. İncelenen sürümde bazı sonuçlar deterministik Markdown biçiminde hazırlanabilmektedir. Ham satırların her senaryoda ayrı, sayfalanabilir bir veri sözleşmesi olarak sunulması ve grafiklerin doğrudan bu doğrulanmış veriye bağlanması, ayrıca doğrulanması ve geliştirilmesi gereken bir hedeftir.
+
+\subsection{Tablo, grafik ve kaynak gösterimi}
+
+React ve TypeScript ile geliştirilen istemci, cevap metnini Markdown biçiminde sunmaktadır. İncelenen cevap bileşeni, \texttt{streamdown} kütüphanesinden yararlanmakta ve grafik içeriğinin yorumlanması için özel bir bileşen kullanmaktadır. Grafik bileşeni JSON tabanlı veri tanımlarını, belirli Markdown gösterimlerini ve desteklenen grafik biçimlerini işleyebilmektedir. Şema denetiminde Zod ile etiket ve değer dizilerinin uyumu ve grafik türüne uygun koşullar değerlendirilmektedir.
+
+Bu doğrulama biçimsel geçerliliğe ilişkindir. Bir grafik şemaya uygun olsa bile, değerlerinin gerçek kaynak verileriyle eşleştiği ayrıca kontrol edilmelidir. Özellikle eksik sonuçların sıfır kabul edilmesi, farklı birimlerin tek eksende birleştirilmesi veya örnek satırların tüm veri kümesi gibi sunulması önlenmesi gereken hatalardır. Kaynak gösterimi, kullanılan belge kanıtlarının kullanıcı tarafından incelenebilmesine katkı sağlar.
+
+\subsection{Streaming ve işlem durumunun sunulması}
+
+Ajanın birden fazla model ve araç ile çalışması, bazı işlemlerin tek geçişli bir sohbet sisteminden daha uzun sürmesine neden olabilir. Kullanıcıya yalnızca nihai yanıtın verilmesi, işlem süresince sistemin çalışıp çalışmadığının anlaşılmasını zorlaştırmaktadır. Bu nedenle backend ile istemci arasında Server-Sent Events (SSE) tabanlı olay aktarımı kullanılmaktadır.
+
+SSE, HTTP üzerinden sunucudan istemciye olayların iletilmesine olanak sağlar. WHATWG (t.y.) standardında olay akışı biçimi ve yeniden bağlantı sırasında kullanılabilen olay kimliği tanımlanmaktadır. İncelenen uygulamada ajan için kimlik doğrulamalı bir POST isteği üzerinden olay akışı kurulmakta, süreç durumları ve cevap bilgileri istemciye gönderilmektedir. Bağlantının kapanması durumunda sunucu tarafında iptal sinyali kullanılabilmektedir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ajan cevap akışında kullanılan örnek olay türleri}
+\begin{tabular}{L{0.28\linewidth} L{0.60\linewidth}}
+\toprule
+Olay & Kullanıcı arayüzündeki anlamı \\
+\midrule
+\texttt{status} & İstek ve işlem durumunu bildirme \\
+\texttt{stage} & İş akışının mevcut aşamasını gösterme \\
+\texttt{sources} & Cevapla ilişkilendirilen kaynakları sunma \\
+\texttt{text-delta} & Gösterilebilen cevap metnini iletme \\
+\texttt{done} & İşlemin nihai sonucunu bildirme \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SSE kullanılması, her model belirtecinin üretildiği anda istemciye doğrudan ulaştığı anlamına gelmez. İncelenen ajan hizmetinin bazı cevap yollarında \texttt{text-delta} olayı, doğrulama ve yerel işleme tamamlandıktan sonra metnin tamamını içerebilmektedir. Bu ayrım, özellikle gizlilik referanslarının güvenli biçimde geri yüklenmesi ve cevap bütünlüğünün korunması açısından önemlidir. Arayüzdeki kademeli animasyon, sunucunun gerçekten belirteç bazında üretim yaptığına ilişkin performans kanıtı değildir.
+
+Ayrıca arayüzde gösterilen işlem aşamaları, modelin özel düşünce zincirinin yayımlanması olarak yorumlanmamalıdır. Kullanıcıya gözlemlenebilir araç ve süreç durumu ile ilgili bilgi sunulmaktadır.
+
+\subsection{RAG yönetim ekranı ve belge yükleme}
+
+Sistemin belge yönetimi arayüzü, kullanıcıların bilgi kaynaklarını uygulamaya eklemesini ve işleme durumlarını izlemesini sağlar. PDF, metin, Word, Excel ve CSV gibi dosyalar için desteklenen işleme yöntemleri Bölüm 4'te açıklanmıştır. Görüntü tabanlı PDF'lerin işlenebilmesi, seçilen OCR veya görsel model yapılandırmasına ve dosya içeriğine bağlıdır.
+
+Dosya yükleme sırasında iki farklı süreç söz konusudur. Birincisi, tarayıcıdan sunucuya dosya aktarımıdır. İkincisi, sunucunun dosyayı ayrıştırması, parçalar oluşturması ve indekslemesidir. Dosyanın yükleme isteğinin kabul edilmesi ile aranabilir hale gelmesi aynı olay değildir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[rounded corners] (0,0) rectangle (13,6.7);
+\draw (0,5.9) -- (13,5.9);
+\node[anchor=west,font=\bfseries] at (0.35,6.3) {Belge ve bilgi kaynakları};
+\draw[rounded corners] (0.4,4.4) rectangle (12.6,5.5);
+\node[anchor=west] at (0.7,5.15) {Dosya seçimi / yükleme};
+\node[anchor=west,font=\scriptsize] at (0.7,4.73) {PDF, DOCX, XLSX, CSV};
+\draw (0.4,3.9) -- (12.6,3.9);
+\node[anchor=west,font=\bfseries] at (0.7,3.55) {Belge};
+\node[anchor=west,font=\bfseries] at (5.7,3.55) {Durum};
+\node[anchor=west,font=\bfseries] at (9.1,3.55) {Aşama};
+\node[anchor=west] at (0.7,2.85) {Ornek-belge.pdf};
+\node[anchor=west] at (5.7,2.85) {İşleniyor};
+\draw (9.1,2.72) rectangle (12.0,2.97);
+\fill[gray!65] (9.1,2.72) rectangle (10.5,2.97);
+\node[anchor=west] at (0.7,2.05) {Ornek-tablo.xlsx};
+\node[anchor=west] at (5.7,2.05) {Hazır};
+\node[anchor=west] at (9.1,2.05) {Tamamlandı};
+\node[anchor=west] at (0.7,1.25) {Ornek-not.docx};
+\node[anchor=west] at (5.7,1.25) {Bekliyor};
+\node[anchor=west] at (9.1,1.25) {Kuyruk};
+\end{tikzpicture}
+\caption{Belge yönetimi ekranının kavramsal gösterimi. Dosya adları ve durumlar örnek amaçlıdır; gerçek ekran görüntüsü veya ölçüm değildir.}
+\end{figure}
+
+İncelenen yükleme bileşeni dosya aktarımını ve sonraki işleme sürecini ayrı durumlar olarak izlemektedir. Backend, yüklemeyi kabul ettiğinde bir belge ve iş kimliği döndürmektedir. Kullanıcı bu kimlikle ilerlemeyi takip edebilir. İstemcide kullanıcı ve çalışma alanına göre son işlerin takibi için oturum kapsamındaki durum saklama mekanizması da bulunmaktadır. Dosyanın işlenmemesi, iptali veya başarısız olması durumunda kullanıcıya uygun durumun gösterilmesi gerekmektedir.
+
+\subsection{Asenkron belge işleme ve Worker mimarisi}
+
+Belge işleme işlemlerinin bir API isteği içinde tamamlanması, uzun dosyalarda bağlantının açık kalmasına ve kaynak tüketiminin artmasına neden olabilir. Geliştirilen mimaride API ve belge işçisi (Worker) ayrı süreçler şeklinde çalışabilmektedir. Dosya, kontrollü depolama katmanına alınır; iş bilgisi BullMQ ve Redis tabanlı kuyruğa iletilir. İşçi, kayıtlı dosyayı depolamadan okuyarak uygun ayrıştırma ve indeksleme adımlarını gerçekleştirir.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=35mm,minimum height=12mm}]
+\node[b] (ui) at (-5,0) {Belge arayüzü};
+\node[b] (api) at (0,0) {Yükleme API};
+\node[b] (store) at (5,0) {Dosya depolama};
+\node[b] (queue) at (0,-2) {BullMQ / Redis\\iş kuyruğu};
+\node[b] (worker) at (0,-4) {Belge Worker\\ayrıştırma ve işleme};
+\node[b] (state) at (-5,-4) {PostgreSQL\\iş ve belge durumu};
+\node[b] (idx) at (5,-4) {RAG indeksi\\ve yapılandırılmış veri};
+\draw[->] (ui) -- (api); \draw[->] (api) -- (store);
+\draw[->] (api) -- (queue); \draw[->] (queue) -- (worker);
+\draw[->] (store.south) -- (worker.north east);
+\draw[->] (worker) -- (idx); \draw[->] (worker) -- (state);
+\draw[->] (state) -- node[left,font=\scriptsize]{İlerleme / SSE} (ui);
+\end{tikzpicture}
+\caption{Asenkron belge işleme mimarisinin sadeleştirilmiş gösterimi. İşçi dosya depolama katmanından içeriği edinir; kuyruk iş metadatasını taşır.}
+\end{figure}
+
+İş kuyruğu, işlerin yürütülmesi, yeniden deneme ve hata durumlarının yönetilmesine yardımcı olur. Uygulama veritabanı ise belgeye ve işe ait kalıcı durum bilgilerinin tutulmasına olanak sağlar. İndeksleme süreci tamamlanmadan belge hazır olarak kabul edilmemelidir; yapılandırılmış hücre sonuçlarının ve uygulama durumunun da uygun şekilde kaydedilmesi gerekmektedir.
+
+Belge işleme adımları genel olarak dosya edinme, ayrıştırma, parçalama, embedding, indeksleme ve sonuç kaydı üzerinden ilerler. Excel ve CSV gibi kaynaklarda yapılandırılmış veri erişimi için gerekli satır ve hücre bilgileri de işlenebilmektedir. Arka plan işleyicisinin veri tabanı, depolama ve indeksleme hizmetleriyle tutarlı çalışması gerekir. İşçi süreci yeniden başlatıldığında veya dış hizmet geçici biçimde kullanılamadığında yeniden deneme ve iptal durumlarının doğru raporlanması önem taşımaktadır.
+
+\subsection{İşleme ilerlemesi ve Worker izleme}
+
+Ajan cevap olaylarından ayrı olarak belge işlerinin ilerlemesini bildiren SSE akışı bulunmaktadır. İşleme durumları, geçiş olayları ve tamamlanma veya hata bilgileri istemciye aktarılabilmektedir. İşçi tarafından ölçülebilen aşamalarda işlenen birim sayısı, toplam birim ve geçerli hız gibi bilgiler kullanılabilir. Ancak ayrıştırma veya başka bir aşama ölçülebilir ara sayaç üretmiyorsa kesin yüzde sunulması doğru değildir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Belge işleme durumlarının kullanıcıya sunulması}
+\begin{tabular}{L{0.27\linewidth} L{0.61\linewidth}}
+\toprule
+Durum & Arayüz davranışı \\
+\midrule
+Dosya aktarımı & Tarayıcının bildirdiği aktarım ilerlemesi \\
+Kuyrukta & İşin beklediğini gösterme \\
+Ayrıştırma & Ölçülebilir sayaç yoksa belirsiz ilerleme göstergesi \\
+İndeksleme & Mevcutsa işlenen ve toplam parça miktarı \\
+Tamamlandı & Uygulama durumu doğrulandıktan sonra hazır etiketi \\
+Hata veya iptal & Uygun durum, güvenli hata bilgisi ve izinli yeniden deneme \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kaba toplam iş yüzdesi, farklı aşamaların sürelerini kesin olarak bilmediğinde bir tahmindir. ETA, ancak ölçülebilir ilerleme verisi mevcut ise hesaplanabilir. İş olayları yeniden bağlantı sonrasında bulunabilen yakın geçmişten tekrar alınabilir ve güncel iş durumu ile uzlaştırılabilir. Bu durum sınırsız bir olay geçmişi garantisi değildir.
+
+Yönetim tarafındaki işçi izleme hizmetleri kuyruk durumu, işçi sağlık bilgileri, işlem süresi, yeniden deneme ve hata kayıtları gibi ölçümlere erişim sağlamaktadır. Bu bilgilerin yetkili yönetici tarafından izlenmesi, yükleme sorunlarının belirlenmesine yardımcı olur. Ölçümlerden çıkarılan gerçek sistem kapasitesi için ayrıca yük testleri gereklidir.
+
+\subsection{Ayarlar ekranı ve model yönetimi}
+
+Model ayarlarının kod değişikliği gerektirmeden yönetilebilmesi, Bölüm 11'de açıklanan maliyet ve performans çalışmaları açısından önemlidir. İncelenen istemci uygulamasında yönlendirme, planlama, cevap üretimi ve RAG rollerinin model seçimleri için ayrı ayar kontrolleri bulunmaktadır. Yerel ve bulut sağlayıcıları için model listeleri, yapılandırma durumu ve bağlantı testleri de yönetim işlevleri arasındadır.
+
+Kullanım ekranı, girdi ve çıktı belirteçleri, toplam tüketim, sağlayıcı ve model bazlı kullanım ve tarih aralığı gibi bilgileri sunmak üzere tasarlanmıştır. Eksik kullanım verisinin sıfır kabul edilmemesi ve sağlayıcı kimliğinin model kimliğiyle birlikte gösterilmesi önemlidir. Böylece farklı model yapılandırmalarının tüketimi karşılaştırılabilir; ancak kullanıcı arayüzündeki tüketim verisi tek başına cevap kalitesi veya kesin faturalandırma bilgisi değildir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ayarlar ekranının temel işlevleri}
+\begin{tabular}{L{0.33\linewidth} L{0.55\linewidth}}
+\toprule
+Arayüz alanı & İşlev \\
+\midrule
+Yerel ve bulut modelleri & Kayıtlı ve uyumlu model seçeneklerini yönetme \\
+Rol yapılandırması & İşlem aşamasına uygun sağlayıcı ve model seçimi \\
+Bağlantı durumu & Sağlayıcıya erişim ve kimlik doğrulama kontrolü \\
+Belirteç kullanımı & Zaman, model ve sağlayıcıya göre kullanım kayıtlarını inceleme \\
+Yönetim izinleri & Yapılandırma değişikliklerini yetkili kullanıcılarla sınırlandırma \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kimlik doğrulama, oturum ve erişim kontrolü}
+
+Uygulamada kimlik doğrulama ve yetkilendirme farklı işlevlerdir. Kimlik doğrulama, isteğin hangi kullanıcıdan geldiğini belirler; yetkilendirme, bu kullanıcının hangi belgeye, konuşmaya, araca veya yönetim işlevine erişebileceğini kontrol eder. İncelenen backend sürümünde JWT erişim belirteci, sunucu tarafında saklanan yenileme oturumu ve döndürülen yenileme belirteci mekanizması bulunmaktadır. Parolalar tuzlu scrypt türetimi ile saklanmakta, doğrulamada zamanlama farkını azaltmaya yönelik karşılaştırma kullanılmaktadır.
+
+Yenileme belirteçlerinin kendisi yerine özet değerlerinin oturum kaydında tutulması ve oturum yenileme sırasında önceki kaydın iptal edilmesi, oturum kontrolünün bileşenleridir. Tarayıcı yenileme çerezi HttpOnly ve SameSite gibi özelliklerle yapılandırılır; üretim koşulunda Secure niteliği uygulanmaktadır. Bu özelliklerin tek başına bütün web güvenliği risklerini çözmediği göz önünde tutulmalıdır.
+
+İsteklerden gelen kullanıcı veya çalışma alanı parametrelerine koşulsuz güvenilmez. Kimlik doğrulanmış kullanıcı bağlamı üzerinden ilgili kaynakların kapsamı denetlenir. Konuşma ve kullanım kayıtları ile ortak çalışma alanındaki belgelerin erişim kapsamları aynı olmayabilir. Model sağlayıcıları, kimlik bilgileri ve genel ayarlar gibi yönetim işlemleri ek yetki denetimlerine tabidir. Bölüm 5'te açıklanan harici araç kimlik doğrulaması ve Bölüm 10'daki veri aktarım politikası, bu uygulama oturum kontrolünden ayrı güvenlik katmanlarıdır.
+
+\subsection{Sonuç ve değerlendirme sınırları}
+
+Geliştirilen istemci, ajan cevaplarını, belge işleme durumlarını ve çalışma zamanı ayarlarını aynı uygulamada erişilebilir hale getirmektedir. Cevap üretiminde kaynakların görünürlüğü, model tarafından değiştirilmemesi gereken yapılandırılmış sonuçların korunması ve işlem aşamalarının açıkça gösterilmesi önemlidir. Belge işleme, arka plan kuyruğu ve kullanıcı arayüzünün ayrıştırılması sayesinde yükleme kabulü ile indeksleme tamamlanması farklı durumlar olarak temsil edilmektedir.
+
+Bu bölümdeki açıklamalar incelenen geliştirme sürümündeki bileşenler ve teknik sözleşmelere dayanmaktadır. Kullanılabilirlik araştırması, kullanıcı memnuniyeti, gerçek yük altında gecikme ve güvenlik testleri yeniden gerçekleştirilmemiştir. Özellikle değerlendirme arayüzü ve deney yürütme sistemi, sonuçların bilimsel olarak raporlanmasıyla ilişkili olduğundan Bölüm 13'te ayrı ele alınacaktır.

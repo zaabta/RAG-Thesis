@@ -1,2 +1,119 @@
 \section{Maliyet ve Performans Optimizasyonu}
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.}
+\label{sec:cost-performance}
+
+Kurumsal bir ajan uygulamasının başarısı yalnızca ürettiği yanıtların doğruluğuna bağlı değildir. Yanıtın üretilmesi için gereken model çağrıları, işlem süresi, donanım ihtiyacı ve veri aktarımı da sistemin sürdürülebilirliğini belirlemektedir. Bu bölümde, geliştirme sırasında ortaya çıkan maliyet ve gecikme problemleri ile bunlara karşı geliştirilen mimari kontroller açıklanmaktadır. Uygulamaya ait harcama kayıtları, kurum bilgileri ve doğrulanmamış performans sonuçları yayımlanmamaktadır.
+
+\subsection{Maliyet ve gecikme probleminin ortaya çıkışı}
+
+İlk belge soru-cevap akışında modelin görevi, getirilen metin parçalarını yorumlamak ve yanıt oluşturmaktı. Ajan yeteneklerinin genişlemesiyle bir kullanıcı isteği yönlendirme, planlama, araç seçimi, sorgu üretimi, anlamsal inceleme, kanıt değerlendirme ve cevap oluşturma gibi farklı işlemler gerektirebilmiştir. Bir aracın sonucun yalnızca bir kısmını sağlaması, önceki bölümde açıklanan yeniden planlama sürecini de tetikleyebilmektedir. Böylece tek kullanıcı mesajı birden fazla model çağrısına dönüşmektedir.
+
+Geliştirme sırasında karmaşık analitik sorularda çağrı sayısının artması, geniş şema ve sonuç bağlamlarının işlenmesi ve akıl yürütme yeteneği yüksek modellerin her aşamada kullanılması maliyet ve gecikme açısından önemli sorunlar oluşturmuştur. Yerel modellerle yapılan denemelerde ise donanım ihtiyacı ve belirli görevlerdeki cevap kalitesi sorunları gözlenmiştir. Yerel çalıştırma doğrudan bulut API ücreti gerektirmeyebilir; bununla birlikte sunucu, bellek, enerji ve yönetim maliyeti vardır. Bu nedenle modelin yerel olması tek başına ekonomik veya daha hızlı olacağını göstermez.
+
+Chen ve arkadaşlarının (2023) FrugalGPT çalışması, istem düzenleme ve farklı dil modellerinin birlikte kullanılması yoluyla çıkarım maliyetinin azaltılmasını ele almaktadır. Ong ve arkadaşlarının (2025) RouteLLM çalışmasında, güçlü ve daha düşük maliyetli modeller arasında öğrenilmiş yönlendirme incelenmektedir. Bu tezdeki sistem, bu araştırmaların sonuçlarını yeniden ürettiği iddiasında değildir. Uygulamanın katkısı, kurumsal iş akışının farklı aşamalarını bağımsız model seçimi, kanıt kontrolleri ve ölçülebilir kullanım kayıtları ile yönetilebilir hale getirmektir.
+
+\subsection{Model çağrısı ve belirteç tüketiminin ölçülmesi}
+
+Bir model çağrısının maliyeti, çoğu kullanım senaryosunda modele gönderilen ve model tarafından üretilen belirteç (token) miktarlarına bağlıdır. Model sağlayıcılarının fiyatlandırma yapıları, önbellek indirimi, akıl yürütme belirteçlerinin faturalandırılması ve ek hizmet ücretleri farklılık gösterebilir. Bu nedenle bir istek için toplam maliyet, tek bir modelin toplam belirteç sayısına sabit bir fiyat uygulanarak her durumda doğru hesaplanamaz.
+
+İncelenen uygulamada, model adaptöründen dönen kullanım bilgileri ortak bir biçime dönüştürülmektedir. Girdi, çıktı, toplam, önbellek ve akıl yürütme belirteçleri sağlayıcı tarafından bildirildiğinde kayıt altına alınır. Toplam değer bildirilmemiş ancak hem girdi hem çıktı değerleri mevcut ise toplam bunların toplamından elde edilebilir. Eksik değerler sıfır olarak varsayılmaz. Çağrının rolü, sağlayıcısı, kesin model kimliği ve gecikmesi gibi bilgiler kullanım kaydına ilişkilendirilir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Model çağrısı kullanım kayıtlarının anlamı}
+\begin{tabular}{L{0.30\linewidth} L{0.58\linewidth}}
+\toprule
+Alan & İşlev \\
+\midrule
+Girdi belirteçleri & İstem, seçilen bağlam ve modele verilen içerik miktarı \\
+Çıktı belirteçleri & Sağlayıcı tarafından bildirilen üretim miktarı \\
+Toplam belirteçler & Sağlayıcının toplamı veya mevcut girdi ve çıktı toplamı \\
+Önbellek belirteçleri & Sağlayıcı tarafından bildirilen önbellek kullanım bilgisi \\
+Akıl yürütme belirteçleri & Sağlayıcı bu ayrıntıyı bildiriyorsa ilgili kullanım miktarı \\
+Model ve rol & Maliyetin hangi sağlayıcı, model ve işlem aşamasına ait olduğunu belirleme \\
+Gecikme & Çağrının geçen süresini izleme \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu kayıtlar, kullanıcı istekleri ile model çağrıları arasındaki farkın görünür olmasını sağlar. Bir kullanıcının on soru sorması, dil modelinin yalnızca on kez çağrıldığı anlamına gelmez. Öte yandan sağlayıcı kullanım bilgisi döndürmezse kesin belirteç tüketimi bilinmeyebilir. Kullanım kayıtları ile fiyatlandırma kayıtları farklı kavramlardır. Tezde gerçek para cinsinden maliyet hesaplaması önerilen ölçüm yöntemidir; mevcut ekranın her sağlayıcı için kesin fatura tutarını otomatik hesapladığı iddia edilmemektedir.
+
+\subsection{Maliyet modeli}
+
+Bir çağrının yalnızca girdi ve çıktı fiyatlandırması içeren sadeleştirilmiş maliyet modeli aşağıdaki biçimde tanımlanabilir:
+\[
+ C_i = \frac{T_{i,\mathrm{in}} p_{i,\mathrm{in}} +
+ T_{i,\mathrm{out}} p_{i,\mathrm{out}}}{10^6}.
+\]
+Burada $T$ ilgili belirteç sayısını, $p$ ise bir milyon belirteç başına fiyatı ifade etmektedir. Aynı model için önbellekli girdiler farklı birim fiyatla ücretlendiriliyorsa, bu kısım ayrı hesaplanmalıdır. Akıl yürütme belirteçleri çıktı miktarına dahil ise ikinci kez eklenmemelidir.
+
+Bir ajan isteğinin toplam model maliyeti $n$ çağrı için
+\[
+ C_{\mathrm{request}}=\sum_{i=1}^{n} C_i
+\]
+olarak ifade edilebilir. Bölüm 13'te yapılacak maliyet değerlendirmesinde sağlayıcı, model, geçerli fiyat tarihi ve kullanım eksikliği birlikte raporlanmalıdır. Yerel model kullanımında ise API fiyatı yerine donanım, enerji ve işletim maliyetleri için uygun bir model gerekir.
+
+\subsection{Göreve göre bağımsız model seçimi}
+
+Bir dil modelinin bütün işlemlerde aynı biçimde kullanılması zorunlu değildir. Geliştirilen çalışma zamanı yapılandırması, yönlendirme, planlama, cevap üretimi ve RAG rolü için model ve sağlayıcı seçimlerini ayırmaktadır. Bu seçimler yönetim arayüzünden yapılabilir. Model kayıt sistemi, bilinen sağlayıcıları ve kabul edilen model kimliklerini yönetir; yeni ajan istekleri güncel yapılandırmadan yararlanırken yürüyen isteğin model seçimi korunur.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=32mm,minimum height=12mm}]
+\node[b,text width=59mm] (reg) at (0,0) {Model kayıt sistemi\\ve çalışma zamanı ayarları};
+\node[b] (route) at (-5,-2.2) {Yönlendirme\\modeli};
+\node[b] (plan) at (-1.65,-2.2) {Planlama\\modeli};
+\node[b] (rag) at (1.65,-2.2) {RAG\\modeli};
+\node[b] (ans) at (5,-2.2) {Cevap üretim\\modeli};
+\node[b,text width=70mm] (u) at (0,-4.4) {Çağrı bazında kullanım kaydı\\model, rol, belirteç, süre};
+\foreach \n in {route,plan,rag,ans} {
+\draw[->] (reg.south) -- (\n.north);
+\draw[->] (\n.south) -- (u.north);
+}
+\end{tikzpicture}
+\caption{Bağımsız rol yapılandırmaları ve model kullanımının ortak olarak izlenmesi. Roller zorunlu olarak her istekte birlikte çalıştırılmaz.}
+\end{figure}
+
+Bu ayrım ile basit sınıflandırma veya cevap oluşturma görevleri için daha düşük maliyetli bir model denenebilir; karmaşık planlama veya çok adımlı analiz için daha yetenekli bir model değerlendirilebilir. Bununla birlikte model seçiminin fiyatı düşürmesi tek başına yeterli değildir. Daha zayıf bir planlayıcının yanlış araç seçmesi ve ek yeniden planlama döngülerine neden olması, toplam maliyeti artırabilir.
+
+Mevcut sistemdeki bağımsız rol ayarları, otomatik olarak öğrenilen bir maliyet optimizasyonu algoritması değildir. Kullanıcı veya yönetici tarafından yapılandırılabilen bir mekanizmadır. Modelin sağlayıcıya özgü çıktı sınırları ve desteklediği özellikler de dikkate alınır. Farklı rol kombinasyonlarının hangi koşullarda daha iyi sonuç verdiği, deneysel karşılaştırma gerektirmektedir.
+
+\subsection{Deterministik hesaplamalar ve gereksiz çağrıların azaltılması}
+
+Geliştirme sırasında karşılaşılan bir diğer önemli sorun, dil modelinin büyük sayısal tabloları yorumlamaya çalışmasıdır. Büyük tabloların tüm içeriğini modele aktarmak girdi belirteçlerini artırmakta, ayrıca modelin hesaplama hatası yapmasına veya satırları eksik aktarmasına neden olabilmektedir.
+
+Bu nedenle sorgu üretimi ile hesaplamanın kendisi ayrılmıştır. Toplam, fark, oran, yüzdelik değişim ve sıralama gibi işlemler, doğrulanabilir koşullar altında veri tabanı veya yerel işlem bileşeni tarafından yapılabilmektedir. Örneğin iki dönemin toplamları $a$ ve $b$ ise mutlak değişim $b-a$, başlangıç değeri sıfır değilse yüzdelik değişim
+\[
+ \Delta_{\%} = 100\frac{b-a}{a}
+\]
+olarak hesaplanabilir. Bu işlemlerin uygulanabilmesi için aynı ölçü, birim, popülasyon ve karşılaştırılabilir dönem kapsamı gerekmektedir.
+
+Uygulamadaki yerel ölçüm kontrolü, kanıtın uygunluğu ve gizlilik politikaları sağlandığında belirli hesaplamaların güvenilir ortamda yapılmasını destekler. İstenen eksiksiz satırların da belirli koşullarda deterministik olarak biçimlendirilmesi mümkündür. Bu yaklaşım, yeni bir model çağrısına gerek kalmadan cevabın tamamlanabileceği senaryolar yaratmaktadır. Her sorgunun yerel olarak çözüldüğü veya model çağrısı maliyetinin belirli bir oranda azaldığı iddia edilmemektedir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Maliyet ve performans için kullanılan mühendislik kontrolleri}
+\begin{tabular}{L{0.32\linewidth} L{0.56\linewidth}}
+\toprule
+Kontrol & Amaç \\
+\midrule
+Ayrı model rolleri & Görev karmaşıklığına göre model seçimine olanak verme \\
+Sınırlı planlama döngüsü & Sonsuz veya yararsız tekrarları önleme \\
+Çağrı tekilleştirme & Aynı aracın aynı parametrelerle gereksiz çalıştırılmasını azaltma \\
+Deterministik hesaplama & Sayısal işlemleri dil modelinden ayırma \\
+Kanıt ve bağlam sınırı & İlgisiz veya aşırı uzun verinin modele gönderilmesini sınırlama \\
+Sonuçların yerel biçimlendirilmesi & Uygun durumlarda ek cevap üretim çağrısını önleme \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Belge işleme ve sistem performansı}
+
+Çok modlu belge işleme, metin tabanlı soru-cevap akışından farklı kaynak ihtiyaçlarına sahiptir. Dosya ayrıştırma, görüntü işleme, metin parçalama, embedding ve veri tabanı indeksleme işlemlerinin tamamı doğrudan kullanıcı isteğinin cevap süresine bağlanmamalıdır. Belge yükleme ve işleme sürecinin ayrı bir işçi sürecinde yürütülmesi, API'nin dosyanın bütün işlenmesini beklemeden iş kaydını döndürmesini sağlar. Bu mimari, hesaplama maliyetini yok etmez; kullanıcı etkileşimi ile arka plan işlemini ayırır.
+
+İndeksleme hızı, dosya boyutu ve türü, görüntü veya OCR modelinin çalıştırılması, embedding modeli, işçi eşzamanlılığı ve depolama altyapısı gibi etkenlere bağlıdır. Kullanıcı arayüzündeki ilerleme bilgisi ile sistemin ölçülen gerçek işlem süresinin ayrı değerlendirilmesi gerekir. İşçi gözlemlenebilirliği ve yükleme arayüzü bir sonraki bölümde açıklanmaktadır.
+
+\subsection{Ölçüm yaklaşımı ve sınırlılıklar}
+
+Maliyet iyileştirmesinin doğrulanabilmesi için aynı sentetik soru grubu üzerinde model yapılandırmaları ve geri besleme stratejileri karşılaştırılmalıdır. Her çalıştırmada cevap kapsamı, doğrulanabilir sonuç, çağrı sayısı, belirteç tüketimi, ilk görünür ilerleme olayı ve toplam süre kaydedilmelidir. Başarısız ve eksik cevaplar değerlendirme dışında bırakılmamalıdır.
+
+Çalıştırılan modelin daha düşük maliyetli olması, yanlış sonuç üretiliyorsa tek başına başarı değildir. Buradaki optimizasyon çok amaçlıdır: cevap doğruluğu ve kapsamı, gizlilik kısıtları, maliyet ve gecikme birlikte değerlendirilmelidir. Bölüm 13, bu ölçütlere dayalı değerlendirme sistemini ve doğrulanabilen deney kayıtlarını ele alacaktır. Bu bölümde herhangi bir ölçülmüş maliyet düşüşü veya performans artışı iddiası sunulmamaktadır.
