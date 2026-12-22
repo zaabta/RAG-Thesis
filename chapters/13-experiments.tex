@@ -1,7 +1,276 @@
 \section{Deneysel Çalışmalar ve Bulgular}
+\label{sec:experimental-evaluation}
 
-\textbf{Taslak -- bu bölüm sonraki aşamalarda geliştirilecektir.} Deney protokolü, veri kaynakları, ölçüm kayıtları ve analizler yazar tarafından doğrulanmadan deneysel sonuç sunulmayacaktır. Önceki taslakta yer alan sayısal iddialar ve bunlara dayalı yorumlar derleme dışındaki \texttt{research-archive/legacy/05-experiments-unverified.tex} dosyasında korunmuştur; doğrulanmış bulgu olarak kullanılmamalıdır.
+Bu bölümde, geliştirilen çok kaynaklı ajan mimarisinin değerlendirilmesi için oluşturulan test yaklaşımı, deney yönetimi bileşeni ve erişilebilen geçmiş deney kayıtları açıklanmaktadır. Önceki bölümlerde tanıtılan mekanizmaların kaynak kodunda bulunması, bütününün deneysel olarak başarılı olduğunun kanıtı değildir. Bu nedenle deney tasarımı, kaynak kodunda tanımlı testler, geçmiş çalıştırma kayıtları ve henüz ölçüm gerektiren senaryolar ayrı biçimde raporlanmaktadır. Kurumsal bilgiler yerine sentetik veri ve anonimleştirilmiş toplu sonuçlar kullanılmaktadır.
 
-\subsection{Geliştirme Sürecinin ve Kanıtların Raporlanması}
+\subsection{Araştırma soruları ve değerlendirme yaklaşımı}
 
-Sistem bileşenleri; uygulanmış ve deneysel olarak doğrulanmış, uygulanmış ancak sınırlılıkları bulunan, beklenen sonucu vermeyen deneysel yaklaşım, geliştirilmekte olan iyileştirme veya önerilen gelecek çalışma olarak sınıflandırılacaktır. Tasarım kararları ve alternatifleri, teknik sorunlar, başarılı ve başarısız uygulamalar ile mimari değişiklikler mevcut kanıtla birlikte belgelenmelidir. Destekleyici kayıt bulunmadığında ayrıntı yazar doğrulamasına bırakılmalıdır. Değerlendirme doğruluk ve kanıt izlenebilirliğinin yanı sıra gizlilik, maliyet, gecikme, hesaplama kaynakları ve ölçeklenebilirlik ödünleşimlerini de kapsamalıdır.
+Geleneksel belge soru-cevap sistemlerinde yalnızca cevabın metinsel doğruluğunun ölçülmesi yeterli olmayabilir. Bir ajan, doğru aracı seçmeli, ilgili kaynağa yetkili biçimde erişmeli, kanıtı doğru yorumlamalı ve sonucunda kullanıcıya eksiksiz bir cevap sunmalıdır. Es ve arkadaşları (2024) RAG değerlendirmesinde erişilen bağlam, cevabın bağlama bağlılığı ve üretim kalitesi gibi farklı boyutları ele almaktadır. Zhuang ve arkadaşlarının (2023) ToolQA çalışması ise dış araçların kullanılmasını gerçekten gerektiren sorularla araç kullanım becerisinin değerlendirilmesinin önemini göstermektedir.
+
+Bu tezde bu dış sistemlerin doğrudan uygulandığı veya veri kümelerinin yeniden kullanıldığı ileri sürülmemektedir. Değerlendirme, geliştirilen sistemin kendi iş akışına ve güvenlik gereksinimlerine uyarlanmıştır. Çalışmanın deneysel soruları aşağıdaki gibidir:
+
+\begin{enumerate}
+\item Kullanıcı isteği için uygun ve yetkili bilgi kaynağı seçilebilmekte midir?
+\item Cevap, kaynak kanıtının anlamını ve kullanıcının istediği kapsamı korumakta mıdır?
+\item Eksik veya erişilemeyen kanıt mevcut olduğunda sistem doğrulanmamış bir cevap üretmekten kaçınabilmekte midir?
+\item Yapılandırılmış veriler, hesaplamalar ve sıralamalar güvenilir biçimde sunulabilmekte midir?
+\item Gizlilik kontrolleri, korunan değerlerin harici modele geçmesini engellemekte ve gerekli durumlarda doğru geri yüklemeyi sağlayabilmekte midir?
+\item Farklı model ve iş akışı yapılandırmalarının cevap kalitesi, süre ve belirteç tüketimi üzerindeki etkileri nelerdir?
+\end{enumerate}
+
+Bu soruların tümü aynı yöntemle cevaplanamaz. Örneğin birim testindeki doğru sayısal hesaplama, doğal dildeki kullanıcı isteğinin her zaman doğru çözümlendiğini göstermez. Uçtan uca bir sorgunun başarıyla çalışması da bütün gizlilik yollarının güvenli olduğunu kanıtlamaz.
+
+\subsection{Geliştirilen değerlendirme sistemi}
+
+Uygulama geliştirilirken aynı soruların elle tekrar tekrar çalıştırılması ve cevapların gözle karşılaştırılması önemli zaman kaybına neden olabilen bir yöntem olarak görülmüştür. Bu nedenle sistem içerisinde kaydedilebilir test vakaları, tekil veya toplu çalıştırmalar, sonuç incelemesi ve kullanım raporları içeren bir değerlendirme bileşeni geliştirilmiştir.
+
+İncelenen uygulamada her test vakası bir başlık, test grubu, soru, beklenen cevap ve yetenek türü içermektedir. Mevcut yetenek seçenekleri SQL ve RAG'dir. Değerlendirme hizmeti, ajanı bu seçime göre sınırlandırarak gerçek cevap ve çalışma durumunu alır. MCP ve özel araçlar bu test yürütme yolunda devre dışı bırakılmaktadır. Dolayısıyla mevcut değerlendirme ekranının bir test çalıştırması, çok kaynaklı aracın bütün işlevlerini veya MCP entegrasyonunu birlikte değerlendirdiği anlamına gelmez.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=49mm,minimum height=12mm}]
+\node[b] (case) at (0,0) {Test vakası\\soru ve beklenen cevap};
+\node[b] (batch) at (0,-1.8) {Tekil veya toplu\\çalıştırma seçimi};
+\node[b] (agent) at (0,-3.6) {Ajan test yürütücüsü\\SQL veya RAG};
+\node[b] (result) at (0,-5.4) {Sonuç kaydı\\cevap, süre, kullanım};
+\node[b] (human) at (0,-7.2) {İnsan değerlendirmesi\\ve ölçüm raporu};
+\node[b,text width=33mm] (db) at (5,-4.5) {Kalıcı test\\ve sonuç\\kayıtları};
+\draw[->] (case) -- (batch);
+\draw[->] (batch) -- (agent);
+\draw[->] (agent) -- (result);
+\draw[->] (result) -- (human);
+\draw[->] (result) -- (db);
+\draw[->] (db) |- (human.east);
+\end{tikzpicture}
+\caption{Geliştirilen değerlendirme sisteminin kavramsal akışı. Mevcut test yürütücüsünde SQL ve RAG ayrı yetenek seçimleridir.}
+\label{fig:evaluation-architecture}
+\end{figure}
+
+Bir çalıştırmada test vakasının o andaki soru ve beklenen cevap bilgisi, sonuçla birlikte kaydedilmektedir. Çağrı sonucunda elde edilebilen rol, sağlayıcı, model kimliği ve belirteç bilgileri de ilişkilendirilir. Ayrıca sınırlı sayıda tanılama olayı tutulmaktadır. Böylece sonraki incelemede yalnızca üretilen metin değil, işlemin başarısızlık veya tamamlanma durumu da değerlendirilebilir.
+
+\subsection{Toplu çalıştırma ve insan değerlendirmesi}
+
+Değerlendirme arayüzü, bütün vakaları, seçilen vakaları veya belirli bir test grubunu çalıştırmaya olanak verir. Tekrar seçenekleri 1, 3, 5 ve 10 çalıştırmadır; incelenen sürümde bir toplu işlem en fazla 100 vaka içerebilmektedir. Bu değerler deney sonuçları değil, uygulamanın çalışma sınırlarıdır.
+
+Arka plandaki değerlendirme işlemleri kalıcı toplu iş kayıtları üzerinden izlenmekte, yürütücü tarafından iş sahipliği ve zaman sınırlı çalışma kaydı güncellenmektedir. Kaydedilmiş vaka ve tekrar numarası, tamamlanan işin yeniden başlatılması sırasında bir kontrol noktası olarak kullanılabilir. Kullanıcı, ilerlemeyi görebilir ve iptal isteği gönderebilir. Aktif bir tekil model çağrısının iptal isteğiyle anında duracağı garanti edilmez; toplu yürütücü bir sonraki işlemden önce iptal durumunu kontrol etmektedir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Değerlendirme arayüzünde kullanılan cevap inceleme durumları}
+\begin{tabular}{L{0.25\linewidth} L{0.63\linewidth}}
+\toprule
+Durum & Değerlendirme ölçütü \\
+\midrule
+Correct & Beklenen cevap ve gerekli kapsam karşılanmıştır. \\
+Partial & Cevabın bir bölümü doğrudur ancak gerekli bilgi veya kapsam eksiktir. \\
+Incorrect & Yanlış, desteklenmeyen veya istekle uyumsuz sonuç üretilmiştir. \\
+Pending & İnsan incelemesi tamamlanmamıştır. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cevabın doğruluğu, mevcut panelde beklenen cevapla insan tarafından karşılaştırılarak işaretlenmektedir. Bu mekanizma otomatik bir LLM hakemi veya otomatik anlamsal doğruluk puanlayıcısı değildir. Testin çalıştırılması ile cevabın doğru olduğuna karar verilmesi birbirinden ayrı süreçlerdir. Beklenen cevap ve inceleme kriterlerinin deneyden önce tanımlanması, değerlendirmeyi daha tutarlı hale getirebilir.
+
+Değerlendirme hizmeti yetkili kullanıcı ve çalışma alanı kapsamındaki kayıtlar üzerinden çalışır. Bununla birlikte test soruları, beklenen sonuçlar ve gerçek cevaplar hassas içerik barındırabileceğinden değerlendirme veritabanı sınırsız bir rapor paylaşım kaynağı olarak kullanılmamalıdır. Tez kapsamında gerçek kurumsal test kayıtlarının içerikleri paylaşılmamaktadır.
+
+\subsection{Ölçütlerin tanımlanması}
+
+Değerlendirme arayüzündeki işlem başarı oranı, tamamlanmış denemelerin kaçının çalışma durumuna göre başarıyla tamamlandığını ifade eder:
+\[
+ A_{\mathrm{exec}} = \frac{N_{\mathrm{success}}}{N_{\mathrm{completed}}}.
+\]
+Cevap doğruluğu ise yalnızca incelenmiş kayıtlar için doğru cevapların oranı olarak gösterilir:
+\[
+ A_{\mathrm{review}} =
+ \frac{N_{\mathrm{correct}}}
+ {N_{\mathrm{correct}}+N_{\mathrm{partial}}+N_{\mathrm{incorrect}}}.
+\]
+İncelemesi yapılmamış kayıtlar doğruluk hesabının paydasına dahil edilmez. Kısmi cevaplar doğru olarak sayılmaz. Payda sıfır olduğunda ilgili ölçüt tanımsızdır; sıfır başarı biçiminde sunulmaz.
+
+Ölçülmüş sürelerin aritmetik ortalaması
+\[
+ \overline{L} = \frac{1}{n}\sum_{i=1}^{n} L_i
+\]
+ile hesaplanabilir. Burada $n$ bilinen süre kayıtlarının sayısıdır. Gelecekteki karşılaştırmalarda medyan ve 95. yüzdelik gecikme de raporlanmalıdır. Belirteç verisi bulunmayan kayıtların ayrı sayılması ve bilinmeyen belirteçlerin sıfır olarak değerlendirilmemesi gerekir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Önerilen deneysel ölçütler ve yorumlama koşulları}
+\begin{tabular}{L{0.30\linewidth} L{0.58\linewidth}}
+\toprule
+Ölçüt & Açıklama \\
+\midrule
+Araç seçim doğruluğu & Önceden belirlenmiş kabul edilebilir araç veya araç dizisiyle uyum \\
+Cevap doğruluğu & Beklenen gerçeklerle ve zorunlu kapsamla uyum \\
+Kaynak ilişkisi & Kullanılan kaynakların cevap iddialarını desteklemesi \\
+Satır kapsamı & Beklenen benzersiz satırlardan doğru biçimde sunulanların oranı \\
+Gizlilik sızıntısı & Test için tanımlanan hassas değerlerin harici aktarımda saptanması \\
+Gecikme & İlk görünür durum, ilk cevap ve nihai tamamlanma süreleri \\
+Model kullanımı & Çağrı sayısı, rol, model, bilinen girdi ve çıktı belirteçleri \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu tabloda yer alan ölçütlerin bir bölümü mevcut değerlendirme hizmetinde raporlanmaktadır; araç doğruluğu, satır kapsamı, sızıntı testi ve daha ayrıntılı istatistikler gibi ölçümler ise ayrı test ve analiz iş akışları gerektirir. Bu ölçütlerin hepsinin panel tarafından otomatik olarak hesaplandığı iddia edilmemektedir.
+
+\subsection{Sentetik belge ve çok dilli soru kümesi}
+
+Kaynak kodunda bulunan sentetik kalite soru kümesi 33 test vakası içermektedir. Vakalar İngilizce, Arapça ve Türkçe olarak eşit sayıda hazırlanmıştır. Her dilde 11 farklı soru kategorisi bulunmaktadır. Soru kayıtlarında beklenen gerçekler, beklenen kaynak belgeler, gerektiğinde konuşma geçmişi ve insan incelemesinin gerekip gerekmediği tanımlanmıştır. İncelenen dosyada 26 vaka insan incelemesi gerektirir olarak işaretlenmiştir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mevcut sentetik RAG soru kümesinin dil dağılımı}
+\begin{tabular}{lr}
+\toprule
+Dil & Vaka sayısı \\
+\midrule
+İngilizce & 11 \\
+Arapça & 11 \\
+Türkçe & 11 \\
+\midrule
+Toplam & 33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sentetik soru kümesindeki test kategorileri}
+\begin{tabular}{L{0.63\linewidth}r}
+\toprule
+Kategori & Vaka sayısı \\
+\midrule
+Olgusal bilgi, maliyet, risk, zaman çizelgesi & 12 \\
+Çoklu belge sentezi ve takip soruları & 6 \\
+Excel hücre erişimi ve toplama & 6 \\
+Eksik bilgi ve çelişen kanıt & 6 \\
+Kaynak gösterimi & 3 \\
+\midrule
+Toplam & 33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu sayıların tamamı veri kümesinin yapısı ile ilgilidir; başarılı çalıştırma sayısı değildir. Sentetik belge koleksiyonunda altı dosya biçimi için ayrıştırma testi de bulunmaktadır. Dosyalardan bilinen gerçeklerin çıkarılması ve elektronik tablo hücrelerinin elde edilmesi, RAG değerlendirmesine giriş aşaması oluşturur. Belge ayrıştırıcısının doğru çalışması, sonraki erişim ve cevap üretim aşamalarının doğru çalıştığına ilişkin yeterli kanıt değildir.
+
+\subsection{Arşivlenmiş geliştirme deneylerinin sonuçları}
+
+Uygulama kaynak deposundaki geçmiş kalite kayıtlarında, yerel Qwen3 8B modeli ile gerçekleştirilen erken geliştirme denemelerine ilişkin sonuçlar bulunmaktadır. Bu kayıtlar, önceki ajan iş akışı sürümlerine aittir ve güncel LangGraph mimarisinin uçtan uca performansını temsil etmez. Ayrıca bütün 33 vakanın eksiksiz tamamlandığı bir karşılaştırmalı koşu bulunmamaktadır.
+
+Başlangıç ve son durum için hazırlanan iki arşiv kaydında 33 vakanın tamamı, izole test API'si, veri tabanı, indeks ve model sağlayıcısı koşulları sağlanamadığı için atlanmış olarak belirtilmiştir. Bu kayıtlar başarı veya başarısızlık oranı hesaplamak için kullanılmamıştır.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Yerel modelle kaydedilmiş kısmi canlı geliştirme denemeleri}
+\label{tab:early-eval}
+\begin{tabular}{L{0.38\linewidth}rrrr}
+\toprule
+Arşiv koşusu & Kayıt & Başarılı & Başarısız & Toplam plan \\
+\midrule
+Dil denemesi & 3 & 2 & 1 & 33 \\
+Kaynak havuzu denemesi & 8 & 3 & 5 & 33 \\
+Talimat düzeltmesi öncesi & 13 & 7 & 6 & 33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:early-eval}'deki sayılar arşiv kayıtlarındaki vaka sonuç alanlarından sayılmıştır. Koşular tamamlanmamış olup vaka kümeleri bağımsız kabul edilemez; kayıtlar aynı vakaları içerebilir. Bu nedenle sayılar birleştirilerek tek bir doğruluk oranı hesaplanmamıştır. Bir kaynak havuzu denemesinde zaman aşımı da kayda geçmiştir. Tamamlanmış adil bir model karşılaştırması bulunmadığından bu kayıtlar bulut ve yerel model arasında üstünlük iddiasını desteklemez.
+
+Daha sonraki kontrollü denemeler, gerçek yerel model ve önceki ajan iş akışını, sabit erişim kanıtlarıyla çalıştırmıştır. Bu koşullarda gerçek belge indeksleme ve arama işlemleri, HTTP katmanı ve veri tabanı uçtan uca test edilmemiştir. Böylece özellikle cevap üretiminin verilen kanıt karşısındaki davranışı incelenebilmiştir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sabit kanıtla yapılan yerel model denemelerinin arşiv sonuçları}
+\label{tab:controlled-eval}
+\begin{tabular}{L{0.34\linewidth}rrrL{0.18\linewidth}}
+\toprule
+Deneme & Vaka & Başarılı & Başarısız & Ort. süre (sn) \\
+\midrule
+Kontrollü kanıt & 5 & 4 & 1 & 75,65 \\
+Eksik kanıt yeniden deneme & 3 & 2 & 1 & 62,02 \\
+Ret kontrolü yeniden deneme & 1 & 0 & 1 & 90,01 \\
+Ret koşulu yeniden deneme & 1 & 1 & 0 & 78,09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ortalama süreler, her arşiv dosyasında bulunan milisaniye cinsinden kaydedilmiş sürelerin aritmetik ortalamasının saniyeye dönüştürülmesiyle elde edilmiştir. Başarı sayıları arşivdeki \texttt{pass} alanlarını yansıtmaktadır; insan incelemesinin yerine geçmemektedir. Koşulların tekrarları ve vaka kümeleri farklı olduğu için tablodan genellenebilir doğruluk artışı veya gecikme iyileşmesi çıkarılamaz.
+
+\subsection{Nitel bulgu: eksik bilginin ele alınması}
+
+Sabit kanıtla gerçekleştirilen denemeler içinde Arapça sorulan ve verilen belgelerde bulunmayan bir bilginin talep edildiği örnek özellikle önemlidir. İlk kontrollü kayıtta model bilginin bulunmadığını belirtmesine rağmen cevaba kaynak listesi eklemiş ve işlem başarı durumuyla tamamlanmıştır; arşivdeki test sonucu başarısızdır. Eksik kanıt yeniden denemesinde benzer bir durum kaydedilmiştir.
+
+Bir sonraki kontrollü denemede sistem doğrulanabilir kaynak üretemediğine ilişkin genel hata cevabı vermiş ve sonuç yine başarısız olarak işaretlenmiştir. Daha sonraki tek vaka denemesinde cevap, istenen bilginin verilen kanıtta olmadığını ifade etmiş; işlem durumu boş kanıt olarak değerlendirilmiş ve test başarılı işaretlenmiştir.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Aynı eksik bilgi vakasında kaydedilen karar ve test durumları}
+\begin{tabular}{L{0.32\linewidth}L{0.36\linewidth}L{0.20\linewidth}}
+\toprule
+Deneme & İşlem sonucu & Test kaydı \\
+\midrule
+Kontrollü kanıt & Başarı; geçerli kaynak işaretleri & Başarısız \\
+Eksik kanıt yeniden deneme & Başarı; geçerli kaynak işaretleri & Başarısız \\
+Ret kontrolü & Hata; geri dönüş cevabı & Başarısız \\
+Ret koşulu & Boş kanıt; kaynak yok & Başarılı \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu örnek, yürütme durumunun başarılı olmasının her zaman beklenen kullanıcı davranışıyla uyum anlamına gelmediğini göstermektedir. Bir kaynağın biçimsel olarak geçerli olması da onun cevap iddiasını desteklediği anlamına gelmez. Örnek tek bir soruya ait olduğundan genel başarının kanıtı değildir; daha kapsamlı testler için hata sınıflandırmasına katkı sağlamaktadır.
+
+\subsection{Uygulama testleri ve doğrulama senaryoları}
+
+İncelenen geliştirme sürümünde, farklı sistem bileşenleri için birim ve entegrasyon testleri bulunmaktadır. Bu testlerin kaynak kodunda yer alması ile belirli bir sürümde çalıştırılıp başarılı olduğuna ilişkin kanıt birbirinden farklıdır. Aşağıdaki tablo test tanımlarının kapsamını göstermektedir; bu bölüm hazırlanırken yeni bir uygulama testi çalıştırılmamış ve doğrulanmış toplu başarılı test sayısı sunulmamıştır.
+
+\begin{longtable}{L{0.25\linewidth} L{0.39\linewidth} L{0.24\linewidth}}
+\caption{Kaynak kodunda incelenen test türleri ve amaçları}\\
+\toprule
+Alan & Test edilen durum örneği & Kanıt niteliği \\
+\midrule
+\endfirsthead
+\toprule
+Alan & Test edilen durum örneği & Kanıt niteliği \\
+\midrule
+\endhead
+Belge işleme & Dosya türlerine göre ayrıştırma, çizim ve metin kanıtını ayırma & Test tanımı \\
+Semantik analitik & Yetkili ve eksiksiz değerlerden yerel hesaplama, yanlış kapsamın reddi & Test tanımı \\
+Cevap bütünlüğü & Eksik veya tekrar eden satırın tespiti & Test tanımı \\
+MCP ve araç seçimi & Özdeş çağrıların tekilleştirilmesi, farklı parametrelerin korunması & Test tanımı \\
+Gizlilik & Harici model aktarımında sentetik değerlerin korunması, yerel geri yükleme & Test tanımı \\
+Model yönetimi & Rol bazlı model seçimi, istek kapsamı ve yeni yapılandırma & Test tanımı \\
+Belirteç kullanımı & Sağlayıcıdan alınan kullanımın kaydı ve bilinmeyen değerlerin korunması & Test tanımı \\
+\bottomrule
+\end{longtable}
+
+Özellikle gizlilik testlerinde yalnızca maskeleme fonksiyonunun dönüş değeri değil, model adaptöründen geçen serileştirilmiş istek de kontrol edilebilmektedir. Bu testin kullanılması, uygulama katmanında engellenmesi gereken sentetik değerlerin taşıma sınırına ulaşıp ulaşmadığını değerlendirmek bakımından önemlidir. Ancak bütün gerçek sağlayıcılar, bütün dosya türleri ve bütün aktarım yolları için bağımsız güvenlik kanıtı değildir.
+
+\subsection{Güncel mimarinin karşılaştırmalı deney protokolü}
+
+Güncel sistemin bilimsel değerlendirmesi, aynı sentetik veri kümesi üzerinde sabit sürüm, model ve altyapı koşullarıyla gerçekleştirilmelidir. Temel RAG akışı, yeniden planlama ve çok kaynaklı kanıt işleme etkin olan akış ile ayrı deney koşulları olarak karşılaştırılabilir. Model rolü değiştirilecekse geri kalan yapılandırma sabit tutulmalıdır. Yerel görüntü modeli ve OCR karşılaştırmasında aynı etiketlenmiş belge örnekleri ve aynı çıkarım hedefleri kullanılmalıdır.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Güncel mimari için önerilen karşılaştırmalı deney planı}
+\begin{tabular}{L{0.27\linewidth} L{0.35\linewidth} L{0.26\linewidth}}
+\toprule
+Deney & Karşılaştırma & Ölçüt \\
+\midrule
+RAG & Temel ve yeniden planlamalı akış & Kaynak kapsamı, doğruluk \\
+Belge görselliği & OCR ve görsel dil modeli & Alan çıkarım doğruluğu \\
+SQL analitiği & Referans sorgu ve ajan çıktısı & Sayısal doğruluk, satır kapsamı \\
+MCP & İzinli araç seçimi ve yetki hataları & Çağrı doğruluğu, güvenli durdurma \\
+Çok kaynaklı kanıt & Tek kaynak ve birleşik kanıt & Zorunlu kanıt kapsamı \\
+Gizlilik & Sentetik hassas veri ile kontrollü aktarım & Tespit ve sızıntı oranı \\
+Maliyet & Farklı rol ve model yapılandırmaları & Kalite, belirteç, zaman \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bu planın her koşulu için yazılım sürümü, model kimliği, veri kümesi sürümü, örnek sayısı, tekrar sayısı, yürütme tarihi ve kullanılan ölçütler kaydedilmelidir. Güncel değerlendirme ekranı SQL ve RAG için bu deney sürecinin bir bölümüne destek sağlar. MCP, yerel görüntü modeli, aktarım güvenliği ve çok kaynaklı araç seçim deneyleri ayrı test düzeneği veya değerlendirme bileşeninin genişletilmesini gerektirmektedir. Model tarafından sağlanan sözel açıklamalar yerine, yapılandırılmış beklenen sonuçlar ve bağımsız referans hesaplamalar kullanılması önerilmektedir.
+
+\subsection{Geçerlilik tehditleri ve sonuçların yorumu}
+
+Mevcut geçmiş kayıtlar, erken geliştirme evresinde çok dilli soruların, kaynak ilişkilendirmesinin ve eksik kanıt davranışının gerçek model ile sınandığını belgelemektedir. Kayıtlar aynı zamanda yerel modelin bazı görevlerde başarılı olamadığını ve önemli işlem sürelerinin görülebildiğini göstermektedir. Ancak kısmi canlı koşuların tamamlanmamış olması, sabit kanıt deneylerinin gerçek erişim hattını kapsamaması, insan incelemesinin gerekli olması ve güncel mimarinin bu kayıtlar sırasında kullanılmaması önemli sınırlamalardır.
+
+Bu bölümde verilen sayılar yalnızca mevcut arşiv kayıtlarından hesaplanmıştır. İzlenebilirlik için 33 vaka sayısı sentetik \texttt{cases.json} dosyasına, Tablo~\ref{tab:early-eval} ve Tablo~\ref{tab:controlled-eval} sırasıyla kısmi canlı kalite kayıtları ve sabit kanıtlı yerel model kayıtlarına dayanmaktadır. Arşivlerin ham içerikleri kurumsal veri kaynaklarından ayrılmış biçimde araştırmacının geliştirme kayıtlarında korunur; yayınlanan tablolar toplu değerlerle sınırlıdır. Önerilen yeni deneyler tamamlanmış gibi sunulmamış, OCR ile görsel model arasında doğruluk üstünlüğü veya yeni mimarinin maliyet azaltma yüzdesi hesaplanmamıştır. Tezin nihai değerlendirmesinde bu deney kayıtlarının güncel, izole ve tekrar üretilebilir çalıştırmalarla desteklenmesi gerekmektedir. Bu ayrım, geliştirilen mühendislik yetenekleri ile bilimsel olarak ölçülen sonuçların birbirine karıştırılmasını önlemektedir.
