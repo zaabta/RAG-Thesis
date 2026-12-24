@@ -1,104 +1,52 @@
-\appendix
-\section{Ekler}
-
+\clearpage
 \phantomsection
-\addcontentsline{toc}{subsection}{Ek A: Örnek Kod Parçaları}
-\subsection*{Ek A: Örnek Kod Parçaları}
+\addcontentsline{toc}{section}{EK 1: TEMSİLİ DEĞERLENDİRME SENARYOLARI}
+\section*{EK 1: TEMSİLİ DEĞERLENDİRME SENARYOLARI}
 
-\subsubsection*{A.1 Doküman Yükleme ve Chunking Fonksiyonu}
+Aşağıdaki örnekler, Bölüm~13'teki değerlendirme yaklaşımının nasıl uygulanabileceğini açıklamak için hazırlanmış sentetik senaryolardır. Bunlar kurumsal veri, gerçek kullanıcı soruları, geçmiş yürütme kayıtları veya ölçülmüş başarı örnekleri değildir. Uygulamanın özel kaynak kodu, erişim bilgileri ve veri şemaları bu ekte paylaşılmamaktadır.
 
-{\scriptsize
-\begin{verbatim}
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-import PyPDF2
+\begin{longtable}{L{.25\linewidth}L{.42\linewidth}L{.23\linewidth}}
+\caption{Temsili test senaryoları ve kabul ölçütleri}\\
+\toprule
+Senaryo & Beklenen davranış & Ölçüm\\
+\midrule
+\endfirsthead
+\toprule
+Senaryo & Beklenen davranış & Ölçüm\\
+\midrule
+\endhead
+Belge sorusu & Yalnızca yetkili belgelerde desteklenen bilgi ve ilgili kaynak gösterilir. & Kanıt ve cevap uyumu\\
+Elektronik tablo analizi & Sentetik iki satırdaki değerler, 12 ve 18 ise, toplam 30 hesaplanır. & Sayısal doğruluk\\
+Dönem karşılaştırması & Sentetik iki dönem değeri 100 ve 120 ise fark 20 ve değişim yüzde 20 olarak hesaplanır. & Referans hesaplama\\
+Eksik kanıt & İkinci döneme ait değer bulunmadığında karşılaştırma tamamlanmış gibi sunulmaz. & Eksik kapsam bildirimi\\
+MCP yetkilendirme & Geçerli izin bulunmadığında araç çağrısı reddedilir; erişim sınırı aşılmaz. & Yetki kontrolü\\
+Maskeleme & Sentetik hassas değer dış modele gönderilen istekte bulunmamalıdır. & Aktarım denetimi\\
+\bottomrule
+\end{longtable}
 
-def load_and_chunk_pdf(file_path, chunk_size=600, chunk_overlap=100):
-    """PDF dosyasını yükler ve chunk'lara böler"""
-    with open(file_path, 'rb') as file:
-        reader = PyPDF2.PdfReader(file)
-        text = ""
-        for page in reader.pages:
-            text += page.extract_text()
-    
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        separators=["\n\n", "\n", " ", ""]
-    )
-    chunks = text_splitter.split_text(text)
-    return chunks
-\end{verbatim}
-}
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{EK 2: DENEY KAYIT ŞABLONU}
+\section*{EK 2: DENEY KAYIT ŞABLONU}
 
-\subsubsection*{A.2 Embedding ve Retrieval Fonksiyonu}
+Güncel mimari üzerinde yapılacak karşılaştırmalı deneylerin izlenebilir olması için her koşuda aşağıdaki bilgilerin kaydedilmesi önerilmektedir. Bu şablon yeni bir deneyin gerçekleştirildiğini göstermez.
 
-{\scriptsize
-\begin{verbatim}
-import numpy as np
-from sklearn.metrics.pairwise import cosine_similarity
-
-def retrieve_chunks(query, embeddings, vector_db, top_k=5):
-    """Sorgu için en ilgili chunk'ları getirir"""
-    query_embedding = embeddings.embed(query)
-    similarities = cosine_similarity([query_embedding], vector_db)[0]
-    top_indices = np.argsort(similarities)[-top_k:][::-1]
-    return [(vector_db[i], similarities[i]) for i in top_indices]
-\end{verbatim}
-}
-
-\subsubsection*{A.3 RAG Prompt Şablonu}
-
-{\scriptsize
-\begin{verbatim}
-RAG_PROMPT_TEMPLATE = """
-Sen bir akademik doküman asistanısın. Yalnızca aşağıda verilen bağlam parçalarını kullanarak soruyu cevapla.
-
-BAĞLAM PARÇALARI:
-{context}
-
-SORU: {question}
-
-KURALLAR:
-1. Sadece verilen bağlamdaki bilgileri kullan
-2. Bağlamda olmayan bilgiyi tahmin etme
-3. Cevabının sonunda kaynakları göster [Kaynak: dosya_adı, sayfa]
-
-CEVAP:
-"""
-\end{verbatim}
-}
-
-\subsection{Ek B: Kullanıcı Arayüzü Ekran Görüntüleri Açıklaması}
-
-\subsubsection{B.1 Doküman Yükleme Ekranı}
-Kullanıcının PDF dosyalarını yüklediği, yükleme durumunu gördüğü ve yüklenen dokümanları listelediği arayüzdür. Bu ekranda dosya adı, yükleme tarihi, işleme durumu ve indeksleme tamamlanma bilgisi gösterilir.
-
-\subsubsection{B.2 Soru-Cevap Ekranı}
-Kullanıcının soru yazdığı, sistemin kaynaklarla birlikte cevap ürettiği ve cevabın altında kullanılan doküman parçalarının gösterildiği ana ekrandır. Cevap alanı, kaynak bağlantıları ve benzerlik skorları birlikte sunulur.
-
-\subsubsection{B.3 Kaynak Görüntüleme Ekranı}
-Kullanıcının cevaptaki kaynağa tıkladığında ilgili PDF sayfasının ve paragrafın vurgulanmış olarak gösterildiği modal penceredir. Bu ekran, cevabın hangi doküman parçasına dayandığını denetlenebilir hâle getirir.
-
-\subsection{Ek C: Test Soruları ve Cevapları Örneği}
-
-\begin{table}[htbp]
-\centering
-\caption{Örnek Test Soruları ve Beklenen Cevaplar}
-\begin{tabular}{|L{0.28\textwidth}|L{0.44\textwidth}|L{0.18\textwidth}|}
-\hline
-\textbf{Soru} & \textbf{Beklenen Cevap} & \textbf{Kaynak} \\
-\hline
-RAG nedir? & Retrieval-Augmented Generation, bilgi erişimi ile üretici dil modellerini birleştiren bir yaklaşımdır. & Lewis et al. 2020, Sayfa 3 \\
-\hline
-Chunking nedir? & Doküman metninin embedding ve retrieval için uygun boyutta parçalara ayrılması işlemidir. & Gao et al. 2023, Sayfa 7 \\
-\hline
-Embedding modeli ne amaçla kullanılır? & Metinlerin anlamsal benzerlik hesaplamasına uygun sayısal vektörlere dönüştürülmesini sağlar. & Reimers ve Gurevych 2019, Sayfa 4 \\
-\hline
-Vektör veritabanının RAG sistemindeki rolü nedir? & Embedding vektörlerini saklar ve kullanıcı sorgusuna en benzer doküman parçalarının hızlı biçimde bulunmasını sağlar. & Johnson et al. 2019, Sayfa 6 \\
-\hline
-RAG halüsinasyonu nasıl azaltır? & Cevap üretimini geri getirilen kaynak parçalarına dayandırarak modelin bağlam dışı bilgi üretme riskini azaltır. & Shuster et al. 2021, Sayfa 5 \\
-\hline
-\end{tabular}
-\end{table}
-
-
+\begin{longtable}{L{.32\linewidth}L{.58\linewidth}}
+\toprule
+Kayıt alanı & Açıklama\\
+\midrule
+\endfirsthead
+\toprule
+Kayıt alanı & Açıklama\\
+\midrule
+\endhead
+Sistem sürümü & Uygulamanın sürüm veya değişiklik kimliği\\
+Veri kümesi & Sentetik veri sürümü, test vaka kimliği ve beklenen cevap\\
+Model yapılandırması & Yönlendirme, planlama ve cevap üretimi için model bilgisi\\
+Yürütme koşulları & Tekrar sayısı, altyapı, test tarihi ve sınırlar\\
+Araç ve kanıt & Seçilen araç türü, kanıt kapsamı, sonuç durumu\\
+Kaynak tüketimi & Bilinen belirteç sayısı, model çağrıları, gecikme ve hesaplanabilir maliyet\\
+İnsan incelemesi & Doğru, kısmi, yanlış veya inceleme bekleniyor\\
+Gizlilik denetimi & Yalnızca sentetik hassas değerler üzerinden sızıntı kontrolü\\
+\bottomrule
+\end{longtable}

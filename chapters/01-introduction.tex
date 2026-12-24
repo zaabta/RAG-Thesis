@@ -1,4 +1,4 @@
-\section{Giriş}
+\section{GİRİŞ}
 
 Bu araştırma, kurumsal bilgiye doğal dil üzerinden erişmek amacıyla başlatılan doküman tabanlı Retrieval-Augmented Generation (RAG) projesinin, gerçek işletme ortamındaki uygulama ve pratik sınamalar sonucunda daha geniş bir yapay zekâ yardımcısına dönüşmesini konu almaktadır. İlk yaklaşımda temel gereksinim, dokümanlarda bulunan bilgiyi geri getirerek dil modelinin yanıtını kaynak içeriğiyle desteklemekti. Ancak gerçek kullanımda karşılaşılan görevler yalnızca PDF içeriğine erişimle sınırlı kalmadı: kullanıcı istekleri farklı bilgi kaynaklarına yöneltilmeli, yapılandırılmış veriler ve araç çıktıları işlenmeli, hassas veri erişimi denetlenmeli ve farklı görevler için uygun model ile işlem yolu seçilmeliydi. Böylece araştırmanın odağı geleneksel RAG uygulamasından, retrieval, anlamsal veri erişimi, araç çağırma ve model orkestrasyonunu bir araya getiren bütünleşik kurumsal ajan mimarisine doğru evrildi.
 
@@ -6,7 +6,7 @@ Bu evrim, tek seferde belirlenmiş bir tasarımın uygulanmasından çok, kullan
 
 \subsection{Problem Tanımı}
 
-Geleneksel RAG düzeninde bir sorgu çoğunlukla doküman koleksiyonunda ilgili parçaların bulunması ve bu parçaların dil modeline bağlam olarak verilmesi üzerinden yanıtlanır. Bu yaklaşım, güncel veya kuruma özgü bilgiye erişimi desteklese de her bilgi ihtiyacını doküman aramasıyla karşılayamaz. Kullanıcı isteği kimi zaman PDF içeriğine, kimi zaman elektronik tabloya veya yapılandırılmış bir veri kaynağına, kimi zaman da hesaplama yapan bir araca yöneltilmelidir. Kaynağın baştan sabitlenmesi, sorgu niyetinin ve kullanılabilir kanıtın niteliğinin değiştiği durumlarda yetersiz kalabilir. Dolayısıyla temel mühendislik problemi, yalnızca ilgili metin parçasını bulmak değil, her istekte uygun bilgi kaynağını ve işlem yolunu seçebilmektir.
+Geleneksel RAG düzeninde bir sorgu çoğunlukla doküman koleksiyonunda ilgili parçaların bulunması ve bu parçaların dil modeline bağlam olarak verilmesi üzerinden yanıtlanır. Bu yaklaşım, güncel veya kuruma özgü bilgiye erişimi desteklese de her bilgi ihtiyacını doküman aramasıyla karşılayamaz (Lewis vd., 2020). Kullanıcı isteği kimi zaman PDF içeriğine, kimi zaman elektronik tabloya veya yapılandırılmış bir veri kaynağına, kimi zaman da hesaplama yapan bir araca yöneltilmelidir. Kaynağın baştan sabitlenmesi, sorgu niyetinin ve kullanılabilir kanıtın niteliğinin değiştiği durumlarda yetersiz kalabilir. Dolayısıyla temel mühendislik problemi, yalnızca ilgili metin parçasını bulmak değil, her istekte uygun bilgi kaynağını ve işlem yolunu seçebilmektir.
 
 Kaynak seçimi, farklı erişim biçimlerinin birlikte çalışmasını gerektirir. RAG doküman içeriğini getirebilir; anlamsal veri katmanı yapılandırılmış verilere doğal dille erişimi destekleyebilir; araç çağırma ise dış servis veya yerel işlevlerin yürütülmesini sağlayabilir. Bu yolların bir arada kullanımı, sorgunun hangi alt görevlere ayrılacağı, hangi aracın ne zaman çağrılacağı ve sonuçların ortak bir yanıt içinde nasıl birleştirileceği sorularını doğurur. Araç çıktıları metinsel açıklama, tablo veya başka yapılandırılmış biçimlerde dönebilir. Bu çıktıları düz metne dönüştürmek alan adlarını, sayısal değerleri veya ilişkileri kaybettirebileceğinden, biçim ve anlamın yanıt üretimi boyunca korunması gerekir.
 
@@ -29,6 +29,8 @@ Bu araştırmanın problemi, söz konusu gereksinimleri tek bir mimari içinde e
 \subsection{Araştırmanın Amacı}
 
 Araştırmanın amacı, doküman tabanlı RAG başlangıcından çok kaynaklı ajan mimarisine doğru gelişen sistemi uygulamalı bir mühendislik çalışması olarak belgelemek ve değerlendirmektir. Bu amaç; dinamik kaynak seçimi ve yönlendirme, RAG, anlamsal veri erişimi ve araç çağırma arasındaki ilişkileri; çoklu kanıtın yeterliliği ve kökenini; yapılandırılmış verinin ve hesaplama sonuçlarının korunmasını; gizlilik, model seçimi, maliyet ve gecikme ödünleşimlerini incelemeyi kapsar. Çalışma, her gereksinimin uygulandığını veya çözüldüğünü varsaymaz. Uygulama durumu, doğrulama kanıtı ve sınırlılıklar bölüm ve deney kayıtlarında ayrı biçimde raporlanacaktır.
+
+Araştırmada tasarım bilimi yaklaşımı (Hevner vd., 2004) temel alınmış; gereksinimlerin belirlenmesi, mimarinin tasarlanması ve uygulanması, mevcut geliştirme kayıtlarının incelenmesi ve karşılaştırmalı deney protokolünün oluşturulması birbirini izleyen araştırma adımları olarak ele alınmıştır. Deneysel değerlendirme Bölüm~13'te, mimari ve yöntemsel çerçeve Bölüm~3'te sunulmaktadır.
 
 \subsection{Araştırmanın Önemi}
 

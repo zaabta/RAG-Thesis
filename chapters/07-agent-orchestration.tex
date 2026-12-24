@@ -1,4 +1,4 @@
-\section{Ajan Orkestrasyonu ve Model Bağımsız Mimari}
+\section{AJAN ORKESTRASYONU VE MODEL BAĞIMSIZ MİMARİ}
 \label{sec:agent-orchestration}
 
 Önceki bölümlerde RAG ile doküman tabanlı bilgi erişimi, araç çağırma ve MCP entegrasyonu ile semantik veri analitiği açıklanmıştır. Bu bileşenlerin tek tek çalışması, doğal dilde ifade edilen her isteğin uygun biçimde karşılanabilmesi için yeterli değildir. Araştırmanın bu aşamasında temel problem, hangi bilgi kaynağının kullanılacağına, işlemlerin hangi sırayla yürütüleceğine ve elde edilen bilginin cevap için yeterli olup olmadığına karar veren ortak bir mimarinin geliştirilmesidir.
@@ -15,6 +15,7 @@ ReAct çalışması, dil modelinin dış ortamla etkileşim kurmasını, eylemle
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=4.3cm,minimum height=.8cm,fill=gray!7}]
 \node[box,fill=blue!8] (a) at (-3,0) {İlk RAG yaklaşımı};
 \node[box,fill=blue!8] (b) at (3,0) {Ajan tabanlı yaklaşım};
@@ -32,6 +33,7 @@ ReAct çalışması, dil modelinin dış ortamla etkileşim kurmasını, eylemle
 \draw[->] (g)--(i); \draw[->] (h)--(j);
 \draw[->] (h.east)--(6,-3.9)--(6,-2.6)--(f.east);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{İlk RAG akışından dinamik ajan yürütmesine geçiş (yazarın çizimi).}
 \label{fig:ch7-evolution}
 \end{figure}
@@ -44,6 +46,7 @@ Kaynak kodda üç ana düğüm tanımlanmıştır: ajan düğümü (\texttt{agen
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=5.8cm,minimum height=1cm,fill=gray!7}]
 \node[box,fill=blue!8] (s) at (0,0) {Başlangıç ve istek bağlamı};
 \node[box,fill=blue!8] (a) at (0,-1.65) {\textbf{Agent}\\İlk karar: Router; sonraki kararlar: Planner};
@@ -59,6 +62,7 @@ Kaynak kodda üç ana düğüm tanımlanmıştır: ajan düğümü (\texttt{agen
 \draw[->] (t.east) .. controls (4.2,-2.9) and (4.2,-4.4) .. (t.south east);
 \node[font=\scriptsize,align=center] at (4.0,-4.55) {Sıradaki araç};
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Uygulamadaki ana LangGraph düğümleri ve koşullu geçişler (yazarın çizimi).}
 \label{fig:ch7-graph}
 \end{figure}
@@ -131,6 +135,7 @@ Tamamlanan bir araç çağrısının varlığı tek başına kullanıcı isteği
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=3.15cm,minimum height=1cm,fill=gray!7},wide/.style={box,text width=10cm}]
 \node[wide,fill=blue!8] (a) at (0,0) {Doğrulanabilir plan ve yetkili araç kataloğu};
 \node[box] (b) at (-4,-1.65) {Belge ve tablo\\bilgi erişimi};
@@ -142,6 +147,7 @@ Tamamlanan bir araç çağrısının varlığı tek başına kullanıcı isteği
 \draw[->] (b.south)--(e.north); \draw[->] (c.south)--(e.north); \draw[->] (d.south)--(e.north);
 \draw[->,thick] (e)--(f);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Farklı araçların ortak ajan durumuna bağlanması (yazarın çizimi).}
 \label{fig:ch7-tools}
 \end{figure}
@@ -156,6 +162,7 @@ Bu nedenle tek bir modele ve sağlayıcıya bağlı kalmak yerine, farklı göre
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=2.9cm,minimum height=.95cm,fill=gray!7},wide/.style={box,text width=10.5cm}]
 \node[box] (r) at (-4,0) {Router\\İlk karar};
 \node[box] (p) at (0,0) {Planner\\Sonraki kararlar};
@@ -170,6 +177,7 @@ Bu nedenle tek bir modele ve sağlayıcıya bağlı kalmak yerine, farklı göre
 \draw[->,thick] (b)--(c);
 \draw[->] (c.south)--(d.north); \draw[->] (c.south)--(e.north); \draw[->] (c.south)--(f.north); \draw[->] (c.south)--(g.north);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Rol bazlı model seçimi ve ortak sağlayıcı adaptörü (yazarın çizimi).}
 \label{fig:ch7-models}
 \end{figure}
@@ -203,6 +211,7 @@ Geliştirilen yönetim arayüzünde sağlayıcıların ve rollerin ayrı biçimd
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},field/.style={draw,rounded corners=2pt,text width=9.5cm,minimum height=.8cm,align=left,fill=white,inner sep=5pt}]
 \draw[rounded corners=5pt,fill=gray!5] (-5.65,-6.1) rectangle (5.65,.65);
 \fill[blue!12,rounded corners=3pt] (-5.45,-.45) rectangle (5.45,.45);
@@ -214,6 +223,7 @@ Geliştirilen yönetim arayüzünde sağlayıcıların ve rollerin ayrı biçimd
 \node[draw,rounded corners=2pt,fill=blue!10,minimum height=.7cm,text width=4cm,align=center] at (-2.7,-5.30) {Model kullanılabilirliği};
 \node[draw,rounded corners=2pt,fill=green!10,minimum height=.7cm,text width=4cm,align=center] at (2.7,-5.30) {Kullanım ve test bilgileri};
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Rol bazlı model yönetimi arayüzünün anonim temsili (yazarın çizimi; gerçek ekran görüntüsü değildir).}
 \label{fig:ch7-management}
 \end{figure}

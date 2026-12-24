@@ -1,4 +1,4 @@
-\section{Çok Kaynaklı Kanıt İşleme}
+\section{ÇOK KAYNAKLI KANIT İŞLEME}
 \label{sec:multi-evidence}
 
 Önceki bölümlerde geliştirilen RAG, yapılandırılmış veri analitiği, MCP ve araç çağırma bileşenlerinin ortak bir ajan mimarisinde kullanılması açıklanmıştır. Kurumsal uygulama denemelerinde ortaya çıkan önemli bir bulgu, doğru kaynağa erişmenin ve geçerli bir sorguyu başarıyla yürütmenin tek başına doğru ve eksiksiz cevap üretmek için yeterli olmamasıdır. Elde edilen verinin cevap üretiminde nasıl temsil edildiği, hangi kapsamı kapsadığı, başka sonuçlarla birleştirilip birleştirilemeyeceği ve hesaplamaların nasıl gerçekleştirildiği ayrıca önem taşımaktadır.
@@ -15,6 +15,7 @@ Kurumsal analitik denemelerinde araştırmacının gözlemlerine göre, örneği
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=4.4cm,minimum height=.8cm,fill=gray!7}]
 \node[box,fill=blue!8] (a) at (-3.1,0) {İlk cevap oluşturma yolu};
 \node[box,fill=blue!8] (b) at (3.1,0) {Kanıt işleme yaklaşımı};
@@ -31,6 +32,7 @@ Kurumsal analitik denemelerinde araştırmacının gözlemlerine göre, örneği
 \draw[->] (e)--(g); \draw[->] (f)--(h);
 \draw[->] (g)--(i); \draw[->] (h)--(j);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Doğrudan model cevabı ile kanıt işleme destekli sunumun kavramsal karşılaştırması (yazarın çizimi).}
 \label{fig:ch8-before-after}
 \end{figure}
@@ -61,6 +63,7 @@ Yerel hesaplama & Türetilmiş ölçüt veya sıralama & Girdilerin eksiksizliğ
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,text width=2.65cm,minimum height=1cm,fill=gray!7},wide/.style={box,text width=10.7cm}]
 \node[box] (a) at (-4.5,0) {Belge\\RAG};
 \node[box] (b) at (-1.5,0) {Excel\\tablo};
@@ -77,6 +80,7 @@ Yerel hesaplama & Türetilmiş ölçüt veya sıralama & Girdilerin eksiksizliğ
 \draw[->] (f.south)--(g.north); \draw[->] (f.south)--(h.north);
 \draw[->] (g.south)--(i.north); \draw[->] (h.south)--(i.north);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Çok kaynaklı kanıt işleme için kavramsal mimari (yazarın çizimi). Kaynaklar arası genel otomatik birleştirme tamamlanmış bir özellik olarak gösterilmemektedir.}
 \label{fig:ch8-architecture}
 \end{figure}
@@ -139,6 +143,7 @@ Fark ve yüzde değişim & Aynı satırdaki uygun dönem alanlarının karşıla
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}]
 \draw[->] (0,0)--(9,0);
 \draw[->] (0,0)--(0,4.3) node[above] {Temsili ölçüt};
@@ -155,6 +160,7 @@ Fark ve yüzde değişim & Aynı satırdaki uygun dönem alanlarının karşıla
 \node[above] at (5.9,3.75) {1500};
 \draw[<->,thick] (7.5,3)--node[right,font=\scriptsize]{300}(7.5,3.75);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Yerel dönem karşılaştırmasının sentetik örneği: fark 300, göreli değişim yüzde 25 (gerçek deney verisi değildir).}
 \label{fig:ch8-comparison}
 \end{figure}
@@ -167,6 +173,7 @@ Birden fazla kaynaktan veya sorgudan gelen aynı biçimli iki tablo, kendiliğin
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,text width=4.8cm,align=center,minimum height=.9cm,fill=gray!7}]
 \node[box] (a) at (-3,0) {Kanıt A\\40 kayıt};
 \node[box] (b) at (3,0) {Kanıt B\\40 kayıt};
@@ -177,6 +184,7 @@ Birden fazla kaynaktan veya sorgudan gelen aynı biçimli iki tablo, kendiliğin
 \draw[->] (a.south)--(c.north); \draw[->] (b.south)--(c.north);
 \draw[->] (c)--(d); \draw[->] (d.south)--(e.north); \draw[->] (d.south)--(f.north);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Sonuç kümelerinin uyumluluk kanıtı olmadan birleştirilmesinin riskleri (temsili örnek).}
 \label{fig:ch8-overlap}
 \end{figure}

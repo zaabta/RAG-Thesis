@@ -1,4 +1,4 @@
-\section{Maliyet ve Performans Optimizasyonu}
+\section{MALİYET VE PERFORMANS OPTİMİZASYONU}
 \label{sec:cost-performance}
 
 Kurumsal bir ajan uygulamasının başarısı yalnızca ürettiği yanıtların doğruluğuna bağlı değildir. Yanıtın üretilmesi için gereken model çağrıları, işlem süresi, donanım ihtiyacı ve veri aktarımı da sistemin sürdürülebilirliğini belirlemektedir. Bu bölümde, geliştirme sırasında ortaya çıkan maliyet ve gecikme problemleri ile bunlara karşı geliştirilen mimari kontroller açıklanmaktadır. Uygulamaya ait harcama kayıtları, kurum bilgileri ve doğrulanmamış performans sonuçları yayımlanmamaktadır.
@@ -58,6 +58,7 @@ Bir dil modelinin bütün işlemlerde aynı biçimde kullanılması zorunlu değ
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=32mm,minimum height=12mm}]
 \node[b,text width=59mm] (reg) at (0,0) {Model kayıt sistemi\\ve çalışma zamanı ayarları};
 \node[b] (route) at (-5,-2.2) {Yönlendirme\\modeli};
@@ -70,6 +71,7 @@ Bir dil modelinin bütün işlemlerde aynı biçimde kullanılması zorunlu değ
 \draw[->] (\n.south) -- (u.north);
 }
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Bağımsız rol yapılandırmaları ve model kullanımının ortak olarak izlenmesi. Roller zorunlu olarak her istekte birlikte çalıştırılmaz.}
 \end{figure}
 

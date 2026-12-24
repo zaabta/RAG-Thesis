@@ -1,4 +1,4 @@
-\section{Semantik Katman ve Veri Analitiği}
+\section{SEMANTİK KATMAN VE VERİ ANALİTİĞİ}
 \label{sec:semantic-analytics}
 
 Araştırmanın önceki aşamasında RAG ile belge tabanlı bilgi erişimi sağlanmış, ardından araç çağırma ve MCP entegrasyonu ile mevcut kurumsal sistemlerin işlevlerine erişim genişletilmiştir. Bu aşamada karşılaşılan temel sorun, analitik soruların her zaman mevcut araçların sunduğu işlem sözleşmeleriyle karşılanamamasıdır. Kullanıcılar daha önce tanımlanmamış gruplamalar, sıralamalar, dönem karşılaştırmaları ve birden fazla veri kaynağına dayanan hesaplamalar isteyebilmektedir. Bu ihtiyaç, kurumsal verinin yalnızca fiziksel tablo yapısıyla değil; ilişkileri, iş kuralları, ölçü birimleri ve erişim sınırlarıyla birlikte ele alınmasını gerektirmiştir.
@@ -48,6 +48,7 @@ Semantik analitik işlevi, önceki bölümde anlatılan araç kataloğuyla büt�
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=.8cm,text width=5.4cm,fill=gray!7},wide/.style={box,text width=10.5cm}]
 \node[wide,fill=blue!8] (a) at (0,0) {Doğal dilde analitik kullanıcı sorusu};
 \node[wide] (b) at (0,-1.05) {Ajan planlayıcısı ve analitik araç seçimi};
@@ -69,6 +70,7 @@ Semantik analitik işlevi, önceki bölümde anlatılan araç kataloğuyla büt�
 \draw[->,thick] (f)--(g);
 \draw[->,thick] (g)--(h);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Semantik analitik aracının ana yürütme katmanları (yazarın çizimi).}
 \label{fig:ch6-architecture}
 \end{figure}
@@ -114,6 +116,7 @@ Veri sınıfı & Alanın dahili, toplulaştırılabilir veya kişisel niteliği 
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},entity/.style={draw,rounded corners=3pt,align=left,text width=4.6cm,minimum height=2.0cm,inner sep=7pt,fill=gray!7}]
 \node[entity] (a) at (-3.2,0) {\textbf{Departman}\\\rule{4.4cm}{.4pt}\\ PK: departman kimliği\\ Ad, kategori};
 \node[entity] (b) at (3.2,0) {\textbf{Çalışan}\\\rule{4.4cm}{.4pt}\\ PK: çalışan kimliği\\ FK: departman kimliği};
@@ -123,6 +126,7 @@ Veri sınıfı & Alanın dahili, toplulaştırılabilir veya kişisel niteliği 
 \draw[thick] (b.south)--node[right,font=\scriptsize,pos=.14]{1}node[right,font=\scriptsize,pos=.86]{N}(d.north);
 \draw[thick] (c.east)--node[above,font=\scriptsize,pos=.14]{1}node[above,font=\scriptsize,pos=.86]{N}(d.west);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{İlişkisel veri modelinin anonim, temsili varlık-ilişki çizimi (yazarın çizimi; gerçek kurum şeması değildir).}
 \label{fig:ch6-erd}
 \end{figure}
@@ -137,6 +141,7 @@ Bir örnekte bir gruba ait iki süre kaydı ve üç ayrı olay kaydı bulunduğu
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=.8cm,text width=4.7cm,fill=gray!7}]
 \node[box] (a) at (-3,0) {Süre kayıtları\\2 satır};
 \node[box] (b) at (3,0) {Olay kayıtları\\3 satır};
@@ -151,6 +156,7 @@ Bir örnekte bir gruba ait iki süre kaydı ve üç ayrı olay kaydı bulunduğu
 \draw[->] (d.south)--(f.north);
 \draw[->] (e.south)--(f.north);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Detay kayıtlarının doğrudan birleştirilmesinde çoğalma riski ve ortak ayrıntı düzeyi ilkesi (temsili tasarım).}
 \label{fig:ch6-fanout}
 \end{figure}
@@ -224,6 +230,7 @@ Kurumsal soruların çeşitliliği nedeniyle ilk SQL adayının her zaman kabul 
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,text width=5.7cm,align=center,minimum height=.85cm,fill=gray!7}]
 \node[box,fill=blue!8] (a) at (0,0) {SQL adayı üret};
 \node[box,fill=yellow!15] (b) at (0,-1.4) {Programatik ön doğrulama};
@@ -242,6 +249,7 @@ Kurumsal soruların çeşitliliği nedeniyle ilk SQL adayının her zaman kabul 
 \draw[->] (g.north)--(5,0)--node[above,font=\scriptsize]{Yeniden üret}(a.east);
 \draw[->] (g.south)--(h.north);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{SQL üretiminde sınırlı hata düzeltme ve yeniden deneme akışı (yazarın çizimi).}
 \label{fig:ch6-repair}
 \end{figure}
@@ -262,6 +270,7 @@ SQL doğrulamasından sonra yürütme, PostgreSQL üzerinde salt okunur işlem b
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},layer/.style={draw,rounded corners=3pt,align=center,minimum height=.85cm,text width=10.5cm}]
 \node[layer,fill=blue!8] (a) at (0,0) {Ajan isteği ve izinli semantik katalog};
 \node[layer,fill=yellow!12] (b) at (0,-1.15) {AST, sütun kökeni ve ilişki doğrulaması};
@@ -273,6 +282,7 @@ SQL doğrulamasından sonra yürütme, PostgreSQL üzerinde salt okunur işlem b
 \draw[->,thick] (c)--(d);
 \draw[->,thick] (d)--(e);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{SQL analitiğinde birbirini tamamlayan güvenlik sınırları (yazarın çizimi).}
 \label{fig:ch6-security}
 \end{figure}

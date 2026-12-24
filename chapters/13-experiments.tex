@@ -1,4 +1,4 @@
-\section{Deneysel Çalışmalar ve Bulgular}
+\section{DENEYSEL ÇALIŞMALAR VE BULGULAR}
 \label{sec:experimental-evaluation}
 
 Bu bölümde, geliştirilen çok kaynaklı ajan mimarisinin değerlendirilmesi için oluşturulan test yaklaşımı, deney yönetimi bileşeni ve erişilebilen geçmiş deney kayıtları açıklanmaktadır. Önceki bölümlerde tanıtılan mekanizmaların kaynak kodunda bulunması, bütününün deneysel olarak başarılı olduğunun kanıtı değildir. Bu nedenle deney tasarımı, kaynak kodunda tanımlı testler, geçmiş çalıştırma kayıtları ve henüz ölçüm gerektiren senaryolar ayrı biçimde raporlanmaktadır. Kurumsal bilgiler yerine sentetik veri ve anonimleştirilmiş toplu sonuçlar kullanılmaktadır.
@@ -28,6 +28,7 @@ Uygulama geliştirilirken aynı soruların elle tekrar tekrar çalıştırılmas
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=49mm,minimum height=12mm}]
 \node[b] (case) at (0,0) {Test vakası\\soru ve beklenen cevap};
 \node[b] (batch) at (0,-1.8) {Tekil veya toplu\\çalıştırma seçimi};
@@ -42,6 +43,7 @@ Uygulama geliştirilirken aynı soruların elle tekrar tekrar çalıştırılmas
 \draw[->] (result) -- (db);
 \draw[->] (db) |- (human.east);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Geliştirilen değerlendirme sisteminin kavramsal akışı. Mevcut test yürütücüsünde SQL ve RAG ayrı yetenek seçimleridir.}
 \label{fig:evaluation-architecture}
 \end{figure}

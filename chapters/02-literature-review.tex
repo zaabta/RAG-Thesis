@@ -1,6 +1,6 @@
-\section{Kuramsal Temeller ve Literatür Taraması}
+\section{KURAMSAL TEMELLER VE LİTERATÜR TARAMASI}
 
-Yapay zekâ alanındaki gelişmeler, doğal dil işleme, içerik üretme ve bilgiye erişme biçimlerini değiştirmiştir. Büyük dil modelleri, kullanıcıların doğal dilde ifade ettikleri istekleri işleyebilmekte ve farklı görevler için yanıt üretebilmektedir. Bununla birlikte yalnızca model parametrelerinde saklanan bilgiye dayanmak, bilginin güncelliği, doğruluğu ve kaynağının izlenebilirliği bakımından sınırlılıklar doğurur. Getirmeyle zenginleştirilmiş üretim (Retrieval-Augmented Generation, RAG), bilgi erişimi ile dil üretimini bir araya getirerek bu sınırlılıkların bir bölümünü ele alır [Lewis, 2020].
+Yapay zekâ alanındaki gelişmeler, doğal dil işleme, içerik üretme ve bilgiye erişme biçimlerini değiştirmiştir. Büyük dil modelleri, kullanıcıların doğal dilde ifade ettikleri istekleri işleyebilmekte ve farklı görevler için yanıt üretebilmektedir. Bununla birlikte yalnızca model parametrelerinde saklanan bilgiye dayanmak, bilginin güncelliği, doğruluğu ve kaynağının izlenebilirliği bakımından sınırlılıklar doğurur. Getirmeyle zenginleştirilmiş üretim (Retrieval-Augmented Generation, RAG), bilgi erişimi ile dil üretimini bir araya getirerek bu sınırlılıkların bir bölümünü ele alır (Lewis vd., 2020).
 
 Kurumsal bilgi ihtiyaçları genişledikçe doküman aramasının yanı sıra yapılandırılmış verilerin analizi, araç çağırma, çok adımlı planlama ve farklı kaynaklardan elde edilen kanıtların değerlendirilmesi önem kazanmıştır. Bu bölümde ilgili yöntemlerin kuramsal temelleri ve literatürdeki yaklaşımlar incelenmekte, yöntemlerin hangi ihtiyaçları karşılayabildiği ve hangi koşullarda yetersiz kalabildiği tartışılmaktadır. Araştırmaya özgü sistem tasarımı ve gerçekleştirim ayrıntıları sonraki bölümlerde ele alınacaktır.
 
@@ -14,12 +14,13 @@ Doğal dil işleme (Natural Language Processing, NLP), metinlerin bilgisayar ort
 
 \subsubsection{Transformer Mimarisi}
 
-Vaswani ve arkadaşlarının 2017 yılında sunduğu Transformer mimarisi, diziler arasındaki ilişkileri dikkat mekanizmaları üzerinden modeller. Önceki yinelemeli ağlardan farklı olarak dizi işleme sırasında paralelleştirmeyi destekler. Öz-dikkat (self-attention) mekanizması, bir token'ın temsilini oluştururken dizideki diğer ilgili token'ların temsilinden yararlanmasını sağlar [Vaswani, 2017].
+Vaswani ve arkadaşlarının 2017 yılında sunduğu Transformer mimarisi, diziler arasındaki ilişkileri dikkat mekanizmaları üzerinden modeller. Önceki yinelemeli ağlardan farklı olarak dizi işleme sırasında paralelleştirmeyi destekler. Öz-dikkat (self-attention) mekanizması, bir token'ın temsilini oluştururken dizideki diğer ilgili token'ların temsilinden yararlanmasını sağlar (Vaswani vd., 2017).
 
 Üretici dil modellerinde token temsilleri ve konum bilgisi, model katmanlarında işlenerek bir sonraki token için olasılık dağılımı oluşturulur. Şekil~\ref{fig:lit-transformer} bu sürecin kavramsal bir özetidir; belirli bir modelin eksiksiz mimari şeması değildir.
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=2.9cm,minimum height=0.85cm,fill=gray!7}]
 \node[box] (a) at (0,0) {Girdi metni};
 \node[box] (b) at (3.8,0) {Tokenizasyon ve\\vektör temsili};
@@ -29,6 +30,7 @@ Vaswani ve arkadaşlarının 2017 yılında sunduğu Transformer mimarisi, dizil
 \draw[->,thick] (b) -- (c);
 \draw[->,thick] (c) -- (d);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Üretici dil modelinde metnin işlenmesine ilişkin kavramsal akış (yazarın çizimi).}
 \label{fig:lit-transformer}
 \end{figure}
@@ -37,11 +39,11 @@ Vaswani ve arkadaşlarının 2017 yılında sunduğu Transformer mimarisi, dizil
 
 Büyük dil modelleri (Large Language Models, LLM), geniş veri koleksiyonları üzerinden dilsel temsiller öğrenerek doğal dil görevlerini yerine getiren modellerdir. Soru-cevap, özetleme, çeviri, kod üretimi ve sınıflandırma gibi görevlerde tek bir genel amaçlı model farklı biçimlerde kullanılabilir.
 
-Brown ve arkadaşları GPT-3 ile ölçeklenen bir otoregresif dil modelinin, görev tanımının ve az sayıda örneğin girdi olarak verilmesiyle farklı doğal dil görevlerine uygulanabildiğini göstermiştir [Brown, 2020]. Ouyang ve arkadaşları ise insan geri bildirimiyle talimat izleme davranışının geliştirilmesini incelemiştir [Ouyang, 2022]. Bu çalışmalar modelin genel amaçlı bir dil arayüzü olarak kullanılmasını destekler; her görevin güvenilir biçimde çözüldüğünü kanıtlamaz.
+Brown ve arkadaşları GPT-3 ile ölçeklenen bir otoregresif dil modelinin, görev tanımının ve az sayıda örneğin girdi olarak verilmesiyle farklı doğal dil görevlerine uygulanabildiğini göstermiştir (Brown vd., 2020). Ouyang ve arkadaşları ise insan geri bildirimiyle talimat izleme davranışının geliştirilmesini incelemiştir (Ouyang vd., 2022). Bu çalışmalar modelin genel amaçlı bir dil arayüzü olarak kullanılmasını destekler; her görevin güvenilir biçimde çözüldüğünü kanıtlamaz.
 
 \subsubsection{Büyük Dil Modellerinin Sınırlılıkları}
 
-Dil modelinin akıcı metin üretmesi, üretilen bilginin doğruluğunu tek başına garanti etmez. Parametrik bilginin güncellenmesi, dış bilgi kaynaklarına erişim ve sonuçların kaynağının gösterilmesi önemli araştırma problemleridir [Lewis, 2020]. Kurumsal uygulamalar ayrıca modelin eğitim verisinde yer almayan özel dokümanları ve güncel kayıtları kullanmayı gerektirebilir.
+Dil modelinin akıcı metin üretmesi, üretilen bilginin doğruluğunu tek başına garanti etmez. Parametrik bilginin güncellenmesi, dış bilgi kaynaklarına erişim ve sonuçların kaynağının gösterilmesi önemli araştırma problemleridir (Lewis vd., 2020). Kurumsal uygulamalar ayrıca modelin eğitim verisinde yer almayan özel dokümanları ve güncel kayıtları kullanmayı gerektirebilir.
 
 Sayısal görevlerde dil modelinin ürettiği hesaplama, deterministik bir program veya veri tabanı sorgusunun sonucuyla aynı güvenceye sahip değildir. Kapsam, işlem ve veri aktarımı hataları oluşabilir. Uzun girdi bağlamı ve çok aşamalı çıkarım da gecikme, token tüketimi ve hesaplama gereksinimi doğurur. Bu nedenle dil modeli tek başına bir bilgi erişim veya hesaplama sistemi olarak ele alınmamalı; uygun kaynaklar, araçlar ve doğrulama mekanizmalarıyla desteklenmelidir.
 
@@ -51,13 +53,13 @@ Bilgi erişim (Information Retrieval, IR), kullanıcının bilgi ihtiyacıyla il
 
 \subsubsection{Geleneksel Arama ve BM25}
 
-Anahtar kelime tabanlı aramada sorgu terimleri belge koleksiyonundaki terimlerle karşılaştırılır. Ters indeks gibi yapılar, belirli kelimeleri içeren dokümanlara erişimi destekler. BM25, terim sıklığı, terimin koleksiyondaki ayırt ediciliği ve belge uzunluğu gibi unsurları dikkate alan olasılıksal bir sıralama yöntemidir [Robertson ve Zaragoza, 2009].
+Anahtar kelime tabanlı aramada sorgu terimleri belge koleksiyonundaki terimlerle karşılaştırılır. Ters indeks gibi yapılar, belirli kelimeleri içeren dokümanlara erişimi destekler. BM25, terim sıklığı, terimin koleksiyondaki ayırt ediciliği ve belge uzunluğu gibi unsurları dikkate alan olasılıksal bir sıralama yöntemidir (Robertson ve Zaragoza, 2009).
 
 Bu yaklaşım özel adlar, teknik terimler, kodlar ve tam eşleşmesi önemli ifadelerde faydalıdır. Ancak kullanıcı ile dokümanın sözcük seçimi farklı olduğunda anlam ilişkisi her zaman yakalanamayabilir. Örneğin bir belgede fazla mesai ifadesi kullanılırken kullanıcının ek çalışma süresi biçiminde sorgu girmesi, başka arama mekanizmaları bulunmadığında erişimi güçleştirebilir. Sözcük eşleşmesi ile anlamsal ilgililik aynı kavram değildir.
 
 \subsubsection{Vektör Temsilleri (Embedding)}
 
-Embedding, metin gibi girdilerin sayısal vektörlerle temsil edilmesini sağlar. Anlamsal aramada benzer anlamları taşıyan metinlerin vektör uzayında birbirine yakın temsil edilmesi hedeflenir. Reimers ve Gurevych'in Sentence-BERT çalışması, cümlelerin ayrı ayrı temsil edilmesini ve bu temsillerin kosinüs benzerliği ile karşılaştırılmasını mümkün kılan bir yaklaşım sunmuştur [Reimers ve Gurevych, 2019].
+Embedding, metin gibi girdilerin sayısal vektörlerle temsil edilmesini sağlar. Anlamsal aramada benzer anlamları taşıyan metinlerin vektör uzayında birbirine yakın temsil edilmesi hedeflenir. Reimers ve Gurevych'in Sentence-BERT çalışması, cümlelerin ayrı ayrı temsil edilmesini ve bu temsillerin kosinüs benzerliği ile karşılaştırılmasını mümkün kılan bir yaklaşım sunmuştur (Reimers ve Gurevych, 2019).
 
 Sorgu vektörü $\mathbf{q}$ ve doküman parçası vektörü $\mathbf{d}$ sıfırdan farklı olmak üzere kosinüs benzerliği aşağıdaki gibi ifade edilir:
 
@@ -72,6 +74,7 @@ Yüksek benzerlik puanı seçilen temsil uzayında sorgu ile içerik arasında y
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}]
 \draw[dashed,green!55!black,fill=green!7] (2.9,1.6) ellipse (2.65cm and 1.25cm);
 \draw[dashed,blue!65!black,fill=blue!5] (9.2,1.6) ellipse (2.35cm and 1.25cm);
@@ -82,21 +85,22 @@ Yüksek benzerlik puanı seçilen temsil uzayında sorgu ile içerik arasında y
 \fill[blue!65!black] (10.2,1.8) circle (2pt) node[above] {Tatil};
 \fill[blue!65!black] (9.0,1.0) circle (2pt) node[below] {Leave};
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Anlamsal yakınlığın varsayımsal iki boyutlu gösterimi (yazarın çizimi; ölçüm değildir).}
 \label{fig:lit-embedding}
 \end{figure}
 
 \subsubsection{Vektör Araması ve İndeksleme}
 
-Vektör aramasında dokümanların veya doküman parçalarının temsilleri bir indeks içinde tutulur. Sorgu için üretilen temsil bu indeks içindeki adaylarla karşılaştırılır ve en yakın $k$ sonuç seçilir (Top-$k$ retrieval). Karpukhin ve arkadaşlarının Dense Passage Retrieval yaklaşımında sorgular ile pasajlar ayrı kodlayıcılarla yoğun vektör temsillerine dönüştürülerek bilgi erişimi gerçekleştirilmiştir [Karpukhin, 2020].
+Vektör aramasında dokümanların veya doküman parçalarının temsilleri bir indeks içinde tutulur. Sorgu için üretilen temsil bu indeks içindeki adaylarla karşılaştırılır ve en yakın $k$ sonuç seçilir (Top-$k$ retrieval). Karpukhin ve arkadaşlarının Dense Passage Retrieval yaklaşımında sorgular ile pasajlar ayrı kodlayıcılarla yoğun vektör temsillerine dönüştürülerek bilgi erişimi gerçekleştirilmiştir (Karpukhin vd., 2020).
 
-Veri koleksiyonu büyüdükçe tüm vektörlerin karşılaştırılması hesaplama maliyetini artırabilir. Yaklaşık en yakın komşu arama yöntemleri, erişim hızını ve geri getirme başarımını dengelemeyi hedefler. HNSW (Hierarchical Navigable Small World), komşuluk ilişkilerini çok katmanlı bir çizge üzerinden düzenleyen bu tür yöntemlerden biridir [Malkov ve Yashunin, 2020]. Üst veri (metadata) filtreleri belge türü, tarih veya benzer koşullarla aday kapsamını daraltabilir; erişim izinleri ise ayrıca yetkilendirme katmanında uygulanmalıdır. Bu teknikler literatür kapsamında ele alınmaktadır; araştırma sisteminde kullanılan indeks, filtre ve parametreler gerçekleştirim bölümünde açıklanacaktır.
+Veri koleksiyonu büyüdükçe tüm vektörlerin karşılaştırılması hesaplama maliyetini artırabilir. Yaklaşık en yakın komşu arama yöntemleri, erişim hızını ve geri getirme başarımını dengelemeyi hedefler. HNSW (Hierarchical Navigable Small World), komşuluk ilişkilerini çok katmanlı bir çizge üzerinden düzenleyen bu tür yöntemlerden biridir (Malkov ve Yashunin, 2020). Üst veri (metadata) filtreleri belge türü, tarih veya benzer koşullarla aday kapsamını daraltabilir; erişim izinleri ise ayrıca yetkilendirme katmanında uygulanmalıdır. Bu teknikler literatür kapsamında ele alınmaktadır; araştırma sisteminde kullanılan indeks, filtre ve parametreler gerçekleştirim bölümünde açıklanacaktır.
 
 \subsubsection{Hibrit Arama}
 
 Hibrit arama (Hybrid Search), anahtar kelime tabanlı ve vektör tabanlı aramanın birbirini tamamlayabileceği durumlarda iki yaklaşımın sonuçlarını bir araya getirir. Belirli bir teknik terimin bulunması sözcük düzeyinde eşleşmeyi değerli kılarken, aynı bilginin farklı biçimde ifade edilmesi anlamsal aramanın önemini artırır.
 
-Farklı yöntemlerden gelen puanlar doğrudan karşılaştırılabilir olmayabilir. Reciprocal Rank Fusion (RRF), puan ölçekleri yerine adayların sıralamadaki konumlarından yararlanan bir birleştirme yöntemidir [Cormack ve arkadaşları, 2009]. Bir dokümanın birleştirilmiş puanı şu şekilde gösterilebilir:
+Farklı yöntemlerden gelen puanlar doğrudan karşılaştırılabilir olmayabilir. Reciprocal Rank Fusion (RRF), puan ölçekleri yerine adayların sıralamadaki konumlarından yararlanan bir birleştirme yöntemidir (Cormack vd., 2009). Bir dokümanın birleştirilmiş puanı şu şekilde gösterilebilir:
 
 \begin{equation}
 \operatorname{RRF}(d)=
@@ -108,6 +112,7 @@ Burada $R_j$ ilgili arama sisteminin sonuç listesi, $r_j(d)$ dokümanın bu lis
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=2pt,align=center,minimum width=3.8cm,minimum height=0.8cm,fill=gray!7}]
 \node[box] (q) at (0,0) {Kullanıcı sorgusu};
 \node[box,fill=blue!8] (s) at (-3,-1.4) {Anahtar kelime araması\\BM25};
@@ -122,21 +127,22 @@ Burada $R_j$ ilgili arama sisteminin sonuç listesi, $r_j(d)$ dokümanın bu lis
 \draw[->,thick] (f) -- (r);
 \draw[->,thick] (r) -- (a);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Hibrit arama ve yeniden sıralama için örnek kavramsal iş akışı (yazarın çizimi).}
 \label{fig:lit-hybrid}
 \end{figure}
 
 \subsubsection{Yeniden Sıralama (Reranking)}
 
-İlk geri getirme aşamasında seçilen adaylar farklı düzeylerde ilgililik taşıyabilir. Yeniden sıralama, adayların sorguyla ilişkisini daha ayrıntılı değerlendirmeyi ve ilk sıralamayı iyileştirmeyi amaçlar. Nogueira ve Cho, BERT tabanlı bir modeli sorgu-pasaj ilgililiğinin belirlenmesi için kullanmıştır [Nogueira ve Cho, 2019].
+İlk geri getirme aşamasında seçilen adaylar farklı düzeylerde ilgililik taşıyabilir. Yeniden sıralama, adayların sorguyla ilişkisini daha ayrıntılı değerlendirmeyi ve ilk sıralamayı iyileştirmeyi amaçlar. Nogueira ve Cho, BERT tabanlı bir modeli sorgu-pasaj ilgililiğinin belirlenmesi için kullanmıştır (Nogueira ve Cho, 2019).
 
 İki aşamalı yaklaşımda hızlı ilk arama geniş aday kümesi oluştururken daha ayrıntılı bir model sınırlı sayıdaki aday üzerinde çalışabilir. Ek çıkarım işlemi gecikme ve hesaplama maliyetini artırabileceğinden aday sayısı ve yeniden sıralama stratejisi uygulama koşullarına göre seçilmelidir. Yeniden sıralama, ilk aşamada hiç getirilmeyen bir dokümana erişimi tek başına sağlayamaz.
 
 \subsubsection{Anlamsal Arama ve Semantik Katman Arasındaki Fark}
 
-Semantic Search (anlamsal arama), metin veya temsil edilebilir diğer içerikler arasındaki anlamsal ilgililiği belirlemeyi amaçlar. Semantic Layer (semantik katman) ise yapılandırılmış verilerin iş anlamını, varlıklarını, ilişkilerini, boyutlarını ve ölçütlerini tutarlı biçimde tanımlayan bir erişim katmanıdır. Örneğin dbt Semantic Layer teknik dokümantasyonu, ölçütlerin merkezi tanımlanması ve ilgili sorguların üretilmesini açıklamaktadır [dbt Labs, t.y.]. Bu, akademik deney sonucu değil, teknik bir uygulama örneğidir.
+Semantic Search (anlamsal arama), metin veya temsil edilebilir diğer içerikler arasındaki anlamsal ilgililiği belirlemeyi amaçlar. Semantic Layer (semantik katman) ise yapılandırılmış verilerin iş anlamını, varlıklarını, ilişkilerini, boyutlarını ve ölçütlerini tutarlı biçimde tanımlayan bir erişim katmanıdır. Örneğin dbt Semantic Layer teknik dokümantasyonu, ölçütlerin merkezi tanımlanması ve ilgili sorguların üretilmesini açıklamaktadır (dbt Labs, t.y.). Bu, akademik deney sonucu değil, teknik bir uygulama örneğidir.
 
-Text-to-SQL, doğal dildeki isteklerin SQL sorgularına dönüştürülmesini ele alan ayrı fakat ilişkili bir araştırma alanıdır. Yu ve arkadaşlarının Spider çalışması, karmaşık sorguların farklı veri tabanı şemalarında oluşturulması problemini inceleyen bir değerlendirme ortamı sunar [Yu, 2018]. Semantik katman, doğru ölçütün ve iş kuralının belirlenmesine yardımcı olabilir; bu durum üretilen SQL sorgusunun otomatik olarak doğru olduğu anlamına gelmez.
+Text-to-SQL, doğal dildeki isteklerin SQL sorgularına dönüştürülmesini ele alan ayrı fakat ilişkili bir araştırma alanıdır. Yu ve arkadaşlarının Spider çalışması, karmaşık sorguların farklı veri tabanı şemalarında oluşturulması problemini inceleyen bir değerlendirme ortamı sunar (Yu vd., 2018). Semantik katman, doğru ölçütün ve iş kuralının belirlenmesine yardımcı olabilir; bu durum üretilen SQL sorgusunun otomatik olarak doğru olduğu anlamına gelmez.
 
 \begin{table}[htbp]
 \centering
@@ -168,7 +174,7 @@ Bu problem, doküman araması ile yapılandırılmış veri erişiminin birbirin
 
 Büyük dil modellerinin eğitim sırasında öğrenilen parametrik bilgisi, kurum içi dokümanları, sonradan değişen kayıtları veya belirli bir kullanıcının erişimine açık bilgileri kendiliğinden kapsamaz. Modelin yanıt üretme yeteneği ile güncel ve doğrulanabilir bilgiye erişme yeteneği birbirinden ayrılmalıdır. Parametrelerin güncellenmesi için yeniden eğitim veya ince ayar yapılması, sürekli değişen bilgi koleksiyonlarını yönetmenin her zaman uygun bir yolu değildir.
 
-Lewis ve arkadaşları [2020], parametrik bellek ile dışarıdan erişilebilen parametrik olmayan belleği bir araya getiren RAG yaklaşımını ortaya koymuştur. Bu çalışmada yoğun vektör indeksinden seçilen pasajlar, üretici modele bilgi sağlamaktadır. Kurumsal uygulamalarda benzer bir ilke, dış bilgi tabanındaki dokümanların sorgu sırasında bulunması ve cevap üretiminde kullanılması biçiminde uygulanabilir. Bilgi tabanı güncellendiğinde modelin yeniden eğitilmesi zorunlu değildir; ancak değişen içeriğin uygun biçimde işlenmesi ve indeksin güncellenmesi gerekir.
+Lewis ve arkadaşları (2020), parametrik bellek ile dışarıdan erişilebilen parametrik olmayan belleği bir araya getiren RAG yaklaşımını ortaya koymuştur. Bu çalışmada yoğun vektör indeksinden seçilen pasajlar, üretici modele bilgi sağlamaktadır. Kurumsal uygulamalarda benzer bir ilke, dış bilgi tabanındaki dokümanların sorgu sırasında bulunması ve cevap üretiminde kullanılması biçiminde uygulanabilir. Bilgi tabanı güncellendiğinde modelin yeniden eğitilmesi zorunlu değildir; ancak değişen içeriğin uygun biçimde işlenmesi ve indeksin güncellenmesi gerekir.
 
 Bu yaklaşım, bilgiye dayalı yanıtların iyileştirilmesine ve kaynakların kullanıcıya sunulmasına olanak tanır. Bununla birlikte kaynak kullanımı, yanıtın doğruluğunu veya kaynakla tutarlılığını otomatik olarak garanti etmez. Kaynak seçimi, doküman niteliği ve modelin bağlamı kullanma biçimi birlikte değerlendirilmelidir.
 
@@ -180,6 +186,7 @@ Yaygın bir doküman tabanlı RAG uygulaması, bilgi tabanının hazırlanması 
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=2.7cm,minimum height=0.9cm,fill=gray!7}]
 \node[stage,fill=blue!8] (a) at (0,0) {Kaynaklar\\PDF, Word, Excel};
 \node[stage] (b) at (3.4,0) {İçerik\\çıkarma};
@@ -191,6 +198,7 @@ Yaygın bir doküman tabanlı RAG uygulaması, bilgi tabanının hazırlanması 
 \draw[->,thick] (c) -- (d);
 \draw[->,thick] (d) -- (e);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Doküman tabanlı RAG için örnek indeksleme akışı (yazarın çizimi).}
 \label{fig:lit-rag-index}
 \end{figure}
@@ -199,6 +207,7 @@ Sorgulama aşamasında kullanıcının sorusu işlenir ve ilgili içerikler bilg
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=3.1cm,minimum height=0.85cm,fill=gray!7}]
 \node[stage] (a) at (0,0) {Kullanıcı sorusu};
 \node[stage] (b) at (4,0) {Sorgu işleme\\ve geri getirme};
@@ -212,6 +221,7 @@ Sorgulama aşamasında kullanıcının sorusu işlenir ve ilgili içerikler bilg
 \draw[->,thick] (c) -- (d);
 \draw[->,thick] (d) -- (e);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Sorgu sırasında bilgi erişimi ve yanıt üretiminin kavramsal akışı (yazarın çizimi).}
 \label{fig:lit-rag-query}
 \end{figure}
@@ -238,11 +248,11 @@ Yapı duyarlı & Başlık, bölüm, tablo gibi yapıları dikkate alma & Dosya b
 \end{tabular}
 \end{table}
 
-Bu stratejiler birbirini dışlamak zorunda değildir. Örneğin doküman başlıklarına göre ayrılmış bölümlerin içinde boyut sınırı ve örtüşme uygulanabilir. Ayrıca seçilen pasajların tekrarlardan arındırılması, ilgililik sırasının değerlendirilmesi ve toplam bağlam uzunluğunun sınırlandırılması önemlidir. Liu ve arkadaşları [2024], uzun bağlamlarda ilgili bilginin konumunun model başarımını etkileyebildiğini göstermiştir. Dolayısıyla modele daha fazla pasaj verilmesi, her koşulda daha doğru bir yanıt elde edileceği anlamına gelmez.
+Bu stratejiler birbirini dışlamak zorunda değildir. Örneğin doküman başlıklarına göre ayrılmış bölümlerin içinde boyut sınırı ve örtüşme uygulanabilir. Ayrıca seçilen pasajların tekrarlardan arındırılması, ilgililik sırasının değerlendirilmesi ve toplam bağlam uzunluğunun sınırlandırılması önemlidir. Liu ve arkadaşları (2024), uzun bağlamlarda ilgili bilginin konumunun model başarımını etkileyebildiğini göstermiştir. Dolayısıyla modele daha fazla pasaj verilmesi, her koşulda daha doğru bir yanıt elde edileceği anlamına gelmez.
 
 \subsubsection{RAG Yaklaşımının Matematiksel Gösterimi}
 
-Lewis ve arkadaşlarının [2020] RAG-Sequence formülasyonunda, yanıt dizisinin olasılığı geri getirilen farklı dokümanlar üzerinden yaklaşık olarak hesaplanır:
+Lewis ve arkadaşlarının (2020) RAG-Sequence formülasyonunda, yanıt dizisinin olasılığı geri getirilen farklı dokümanlar üzerinden yaklaşık olarak hesaplanır:
 
 \begin{equation}
 p_{\mathrm{RAG}}(y\mid x)\approx
@@ -257,7 +267,7 @@ Denklem~\ref{eq:lit-rag-sequence}, özgün RAG-Sequence yaklaşımının kuramsa
 
 \subsubsection{RAG Mimarilerinin Gelişimi}
 
-Gao ve arkadaşlarının [2023] literatür incelemesi, geleneksel, gelişmiş ve modüler RAG yaklaşımlarını ayırt eder. Tek aşamalı geri getirmenin ötesindeki çalışmalar, bilgi arama sürecinin gerekli durumlarda yeniden yürütülmesini ve getirilen içeriğin değerlendirilmesini ele almaktadır. Asai ve arkadaşlarının [2024] Self-RAG yaklaşımı, geri getirme gereksinimi ve üretilen içeriğin eleştirel değerlendirilmesi için özel belirteçler kullanan bir model eğitimini önermektedir. Bu yöntem, herhangi bir harici planlama döngüsünün doğrudan Self-RAG olarak adlandırılmaması gerektiğini de göstermektedir.
+Gao ve arkadaşlarının (2023) literatür incelemesi, geleneksel, gelişmiş ve modüler RAG yaklaşımlarını ayırt eder. Tek aşamalı geri getirmenin ötesindeki çalışmalar, bilgi arama sürecinin gerekli durumlarda yeniden yürütülmesini ve getirilen içeriğin değerlendirilmesini ele almaktadır. Asai ve arkadaşlarının (2024) Self-RAG yaklaşımı, geri getirme gereksinimi ve üretilen içeriğin eleştirel değerlendirilmesi için özel belirteçler kullanan bir model eğitimini önermektedir. Bu yöntem, herhangi bir harici planlama döngüsünün doğrudan Self-RAG olarak adlandırılmaması gerektiğini de göstermektedir.
 
 \begin{table}[htbp]
 \centering
@@ -313,6 +323,7 @@ Bu araştırma başlangıçta dokümanlar üzerinden soru-cevap üreten bir RAG 
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=3.6cm,minimum height=0.85cm,fill=gray!7}]
 \node[stage] (a) at (0,0) {Doküman tabanlı RAG};
 \node[stage] (b) at (4.5,0) {Çok modlu\\bilgi erişimi};
@@ -326,6 +337,7 @@ Bu araştırma başlangıçta dokümanlar üzerinden soru-cevap üreten bir RAG 
 \draw[->,thick] (d) -- (e);
 \draw[->,thick] (e) -- (f);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Araştırma kapsamının genişlemesine ilişkin kavramsal gösterim (yazarın çizimi; kesin geliştirme takvimi değildir).}
 \label{fig:lit-rag-evolution}
 \end{figure}
@@ -339,33 +351,33 @@ Bu bölümde araştırma problemiyle doğrudan ilişkili seçilmiş akademik ça
 
 \subsubsection{RAG ve Bilgi Erişimi Üzerine Temel Çalışmalar}
 
-Karpukhin ve arkadaşları [2020], Dense Passage Retrieval (DPR) yaklaşımıyla açık alan soru-cevap görevlerinde sorgu ve pasajların öğrenilmiş yoğun temsiller üzerinden eşleştirilmesini incelemiştir. Lewis ve arkadaşları [2020], dış bilgi belleğinin parametrik bir üretici modelle birleştirilmesini RAG mimarisi kapsamında ele almıştır. Guu ve arkadaşlarının [2020] REALM çalışması ise geri getirme mekanizmasını dil modelinin ön eğitim sürecine dahil eden bir yaklaşım sunmuştur. Bu çalışmalar, bilgiye erişim ile dil üretiminin ayrı fakat ilişkili işlevler olarak ele alınabilmesine temel oluşturmuştur.
+Karpukhin ve arkadaşları (2020), Dense Passage Retrieval (DPR) yaklaşımıyla açık alan soru-cevap görevlerinde sorgu ve pasajların öğrenilmiş yoğun temsiller üzerinden eşleştirilmesini incelemiştir. Lewis ve arkadaşları (2020), dış bilgi belleğinin parametrik bir üretici modelle birleştirilmesini RAG mimarisi kapsamında ele almıştır. Guu ve arkadaşlarının (2020) REALM çalışması ise geri getirme mekanizmasını dil modelinin ön eğitim sürecine dahil eden bir yaklaşım sunmuştur. Bu çalışmalar, bilgiye erişim ile dil üretiminin ayrı fakat ilişkili işlevler olarak ele alınabilmesine temel oluşturmuştur.
 
-Izacard ve Grave [2021], Fusion-in-Decoder yaklaşımında farklı pasajların üretici modele aktarılması ve yanıt oluşturulurken birlikte kullanılmasını incelemiştir. Borgeaud ve arkadaşları [2022] tarafından geliştirilen RETRO, çok büyük metin koleksiyonlarından geri getirilen içeriklerle dil modelini destekleyen bir mimari sunmaktadır. Shuster ve arkadaşları [2021] geri getirme ile diyalog üretimindeki halüsinasyon problemi arasındaki ilişkiyi araştırmıştır. Bu çalışmaların deney koşulları ve değerlendirme görevleri birbirinden farklıdır.
+Izacard ve Grave (2021), Fusion-in-Decoder yaklaşımında farklı pasajların üretici modele aktarılması ve yanıt oluşturulurken birlikte kullanılmasını incelemiştir. Borgeaud ve arkadaşları (2022) tarafından geliştirilen RETRO, çok büyük metin koleksiyonlarından geri getirilen içeriklerle dil modelini destekleyen bir mimari sunmaktadır. Shuster ve arkadaşları (2021) geri getirme ile diyalog üretimindeki halüsinasyon problemi arasındaki ilişkiyi araştırmıştır. Bu çalışmaların deney koşulları ve değerlendirme görevleri birbirinden farklıdır.
 
 Bu tez açısından ortak hareket noktası, modelin yalnızca parametrik bilgisine dayanması yerine dış kaynaklardan kanıt elde edebilmesidir. Bununla birlikte bir kurumsal soruda yalnızca ilgili pasajların bulunması değil, gerekirse başka veri kaynaklarının seçilmesi ve sonuçların doğrulanabilir biçimde işlenmesi de önemlidir. Dolayısıyla araştırmanın kapsamı klasik doküman tabanlı soru-cevap probleminin ötesine genişlemektedir.
 
 \subsubsection{Uyarlamalı Geri Getirme ve Kanıt Yeterliliği}
 
-Gao ve arkadaşlarının [2023] incelemesi, RAG akışlarını geri getirme, bağlam zenginleştirme ve üretim bileşenleri üzerinden ele alır. Asai ve arkadaşları [2024] tarafından önerilen Self-RAG, uygun durumlarda geri getirmeyi ve modelin elde edilen içerik ile kendi çıktısını değerlendirmesini hedefler. Yan ve arkadaşlarının [2024] Corrective Retrieval Augmented Generation (CRAG) çalışması, erişilen dokümanların kalitesinin değerlendirilmesine ve bu değerlendirme sonucunda düzeltici erişim adımlarının seçilmesine odaklanır.
+Gao ve arkadaşlarının (2023) incelemesi, RAG akışlarını geri getirme, bağlam zenginleştirme ve üretim bileşenleri üzerinden ele alır. Asai ve arkadaşları (2024) tarafından önerilen Self-RAG, uygun durumlarda geri getirmeyi ve modelin elde edilen içerik ile kendi çıktısını değerlendirmesini hedefler. Yan ve arkadaşlarının (2024) Corrective Retrieval Augmented Generation (CRAG) çalışması, erişilen dokümanların kalitesinin değerlendirilmesine ve bu değerlendirme sonucunda düzeltici erişim adımlarının seçilmesine odaklanır.
 
-Edge ve arkadaşları [2024], GraphRAG yaklaşımında kaynak metinlerden varlık ilişkileri ve topluluk özetleri oluşturarak doküman koleksiyonunun genelini ilgilendiren soruları incelemiştir. Bu yaklaşımın öncelikli hedefi, tekil pasaj seçiminden daha geniş bir özetleme gereksinimini ele almaktır. Self-RAG, CRAG ve GraphRAG aynı problemi aynı yöntemle çözmez; bunların her biri erişim veya içerik işleme sürecinin farklı bir boyutuna odaklanmaktadır.
+Edge ve arkadaşları (2024), GraphRAG yaklaşımında kaynak metinlerden varlık ilişkileri ve topluluk özetleri oluşturarak doküman koleksiyonunun genelini ilgilendiren soruları incelemiştir. Bu yaklaşımın öncelikli hedefi, tekil pasaj seçiminden daha geniş bir özetleme gereksinimini ele almaktır. Self-RAG, CRAG ve GraphRAG aynı problemi aynı yöntemle çözmez; bunların her biri erişim veya içerik işleme sürecinin farklı bir boyutuna odaklanmaktadır.
 
 Araştırmamız açısından temel sorunlardan biri, elde edilen kanıtın kullanıcı isteğinin tüm koşullarını karşılayıp karşılamadığının belirlenmesidir. Örneğin iki farklı dönem için karşılaştırma isteyen bir sorguda yalnızca bir dönemin verisinin elde edilmesi, erişilen içerik doğru olsa bile eksik bir yanıt oluşturabilir. Böyle bir durumda mevcut kanıtın kapsamı değerlendirilmeli ve gerekiyorsa yeni bir bilgi erişim adımı planlanmalıdır. Bu örnek kavramsaldır; herhangi bir deney sonucunu veya mevcut sistemin her koşulda başarıyla çalıştığını ifade etmez. Tezin kanıt işleme ve uyarlamalı yeniden planlama bölümleri bu araştırma problemini ele almaktadır.
 
 \subsubsection{Ajan Tabanlı Sistemler ve Araç Kullanımı}
 
-Yao ve arkadaşlarının [2023] ReAct yaklaşımı, dil modelinin görevle ilgili akıl yürütme ile dış ortamda bilgi toplamak için uyguladığı eylemleri bir süreç içerisinde bir araya getirir. Zhuang ve arkadaşlarının [2023] ToolQA çalışması, dış araçlardan bilgi edinilmesini gerektiren soru-cevap görevleriyle modelin araç kullanma ve bu araçlardan elde edilen bilgilerle işlem yapma yeteneğini değerlendirmeyi amaçlar. Singh ve arkadaşlarının [2025] Agentic RAG incelemesi ise planlama, yansıtma, araç kullanımı ve farklı ajan düzenleri gibi tasarım örüntülerini sınıflandırmaktadır.
+Yao ve arkadaşlarının (2023) ReAct yaklaşımı, dil modelinin görevle ilgili akıl yürütme ile dış ortamda bilgi toplamak için uyguladığı eylemleri bir süreç içerisinde bir araya getirir. Zhuang ve arkadaşlarının (2023) ToolQA çalışması, dış araçlardan bilgi edinilmesini gerektiren soru-cevap görevleriyle modelin araç kullanma ve bu araçlardan elde edilen bilgilerle işlem yapma yeteneğini değerlendirmeyi amaçlar. Singh ve arkadaşlarının (2025) Agentic RAG incelemesi ise planlama, yansıtma, araç kullanımı ve farklı ajan düzenleri gibi tasarım örüntülerini sınıflandırmaktadır.
 
 Bu çalışmalar, salt metin üretiminin ötesinde bir görev yürütme sürecinin önemini göstermektedir. Tezde incelenen kurumsal mimaride sorunun niteliğine bağlı olarak doküman arama, yapılandırılmış veri sorgulama veya hesaplama araçlarının seçilmesi araştırma kapsamındadır. Araçla iletişim, aracın çağrılmasına izin verilmesi, giriş parametrelerinin doğrulanması ve elde edilen sonucun değerlendirilmesi farklı işlevlerdir. Bir aracın seçilmiş olması, onun güvenli veya başarılı biçimde yürütüldüğünü tek başına göstermez.
 
-Model Context Protocol (MCP), modeller ile dış kaynak ve araçlar arasındaki entegrasyonu destekleyen teknik bir protokol olarak ele alınmaktadır. HTTP tabanlı MCP bağlantılarında yetkilendirme konusu sürümü belirli teknik şartnamede tanımlanmaktadır [Model Context Protocol, 2025]. MCP tek başına bir geri getirme algoritması, ajan planlama yöntemi veya akademik başarım ölçütü değildir. Yerel ve uzak araçların entegrasyonu, kimlik doğrulama, erişim ve yenileme belirteçlerinin yönetimi ile izin sınırları Bölüm~5 kapsamında incelenecektir.
+Model Context Protocol (MCP), modeller ile dış kaynak ve araçlar arasındaki entegrasyonu destekleyen teknik bir protokol olarak ele alınmaktadır. HTTP tabanlı MCP bağlantılarında yetkilendirme konusu sürümü belirli teknik şartnamede tanımlanmaktadır (Model Context Protocol, 2025a). MCP tek başına bir geri getirme algoritması, ajan planlama yöntemi veya akademik başarım ölçütü değildir. Yerel ve uzak araçların entegrasyonu, kimlik doğrulama, erişim ve yenileme belirteçlerinin yönetimi ile izin sınırları Bölüm~5 kapsamında incelenecektir.
 
 \subsubsection{Yapılandırılmış Veri Analizi ve Semantik Katman}
 
-Yu ve arkadaşlarının [2018] Spider veri kümesi, doğal dildeki soruların farklı veri tabanı şemaları üzerinde karmaşık SQL sorgularına dönüştürülmesini değerlendirmektedir. Li ve arkadaşlarının [2023] BIRD çalışması ise büyük veri tabanlarında veri değerlerinin anlamı, dış bilgi gereksinimi ve sorgu verimliliği gibi uygulama açısından önemli sorunları değerlendirme kapsamına dahil eder. Bu çalışmalar, doğal dil arayüzünün doğru bir veri tabanı sonucuna ulaşabilmesi için yalnızca dilsel benzerliğin yeterli olmadığını ortaya koyan araştırma ortamları sunmaktadır.
+Yu ve arkadaşlarının (2018) Spider veri kümesi, doğal dildeki soruların farklı veri tabanı şemaları üzerinde karmaşık SQL sorgularına dönüştürülmesini değerlendirmektedir. Li ve arkadaşlarının (2023) BIRD çalışması ise büyük veri tabanlarında veri değerlerinin anlamı, dış bilgi gereksinimi ve sorgu verimliliği gibi uygulama açısından önemli sorunları değerlendirme kapsamına dahil eder. Bu çalışmalar, doğal dil arayüzünün doğru bir veri tabanı sonucuna ulaşabilmesi için yalnızca dilsel benzerliğin yeterli olmadığını ortaya koyan araştırma ortamları sunmaktadır.
 
-Weng ve arkadaşlarının [2026] UniDataBench çalışması, ilişkisel veri tabanları, CSV dosyaları ve NoSQL kaynakları gibi farklı veri türleri üzerinde veri analitiği ajanlarını değerlendirmektedir. Önerilen ReActInsight ajanı, kaynaklar arasındaki ilişkilerin belirlenmesi, hedeflerin alt görevlere ayrılması ve analiz için kod üretilmesi gibi işlemleri bir araya getirir. Bu çalışma araştırmamıza özellikle yakındır; bu nedenle çok kaynaklı veri analizi veya yinelemeli ajan davranışının ilk kez bu tezde ele alındığı iddia edilmemektedir.
+Weng ve arkadaşlarının (2026) UniDataBench çalışması, ilişkisel veri tabanları, CSV dosyaları ve NoSQL kaynakları gibi farklı veri türleri üzerinde veri analitiği ajanlarını değerlendirmektedir. Önerilen ReActInsight ajanı, kaynaklar arasındaki ilişkilerin belirlenmesi, hedeflerin alt görevlere ayrılması ve analiz için kod üretilmesi gibi işlemleri bir araya getirir. Bu çalışma araştırmamıza özellikle yakındır; bu nedenle çok kaynaklı veri analizi veya yinelemeli ajan davranışının ilk kez bu tezde ele alındığı iddia edilmemektedir.
 
 Bu tezde doğal dil ile yapılandırılmış veri erişiminin semantik katmanla desteklenmesi ele alınmaktadır. Kurumsal ölçütlerin tanımlarının, varlıkların, ilişkilerin, boyutların ve filtrelerin model tarafından doğru yorumlanması önemlidir. Örneğin bir toplam değer istenirken hangi kayıtların kapsam dahilinde olduğu, hangi zaman alanının kullanıldığı ve ölçüm birimi bilinmelidir. Sorgunun sözdizimsel olarak geçerli olması, iş anlamının doğru olduğu anlamına gelmez.
 
@@ -373,15 +385,15 @@ Araştırma kapsamında sorgu ile elde edilen yapılandırılmış sonucun korun
 
 \subsubsection{Çok Modlu Soru-Cevap ve Doküman İşleme}
 
-Talmor ve arkadaşlarının [2021] MultiModalQA çalışması, metin, tablo ve görüntü kaynaklarında yer alan bilgilerin birlikte değerlendirilmesini gerektiren soru-cevap görevleri sunar. Bu yaklaşım, tek bir doküman parçasının yeterli olmadığı ve farklı temsil biçimlerinden kanıtların ilişkilendirilmesi gereken durumların araştırılması açısından önemlidir.
+Talmor ve arkadaşlarının (2021) MultiModalQA çalışması, metin, tablo ve görüntü kaynaklarında yer alan bilgilerin birlikte değerlendirilmesini gerektiren soru-cevap görevleri sunar. Bu yaklaşım, tek bir doküman parçasının yeterli olmadığı ve farklı temsil biçimlerinden kanıtların ilişkilendirilmesi gereken durumların araştırılması açısından önemlidir.
 
-Bai ve arkadaşlarının [2025] Qwen2.5-VL teknik raporunda doküman ayrıştırma, tablo ve form içeriğinin yapılandırılmış biçimde çıkarılması ile grafik ve şema analizi gibi görsel-dilsel yetenekler ele alınmaktadır. Burada rapor, görsel-dil modellerinin ilgili araştırma alanına bir örnek olarak kullanılmaktadır; tezde gerçekleştirilen testlerde bu modelin belirli bir sürümünün kullanıldığını veya aynı sonuçların elde edildiğini gösteren bir deney kaydı değildir.
+Bai ve arkadaşlarının (2025) Qwen2.5-VL teknik raporunda doküman ayrıştırma, tablo ve form içeriğinin yapılandırılmış biçimde çıkarılması ile grafik ve şema analizi gibi görsel-dilsel yetenekler ele alınmaktadır. Burada rapor, görsel-dil modellerinin ilgili araştırma alanına bir örnek olarak kullanılmaktadır; tezde gerçekleştirilen testlerde bu modelin belirli bir sürümünün kullanıldığını veya aynı sonuçların elde edildiğini gösteren bir deney kaydı değildir.
 
 Kurumsal bilgi erişiminde elektronik tablolar, taranmış belgeler, el yazısı, grafikler ve mühendislik çizimleri farklı işleme gereksinimleri doğurur. Bir görüntüden metin çıkarılması ile görüntüdeki mekânsal ilişkilerin yorumlanması aynı görev değildir. Optik karakter tanıma (OCR) ile görsel-dil modellerinin karşılaştırılması, yerel görsel model kullanımı, Excel verilerinin işlenmesi ve sayısal hesaplamaların matematiksel araçlara aktarılması Bölüm~4'te uygulama ve deney gözlemleriyle ele alınacaktır. Burada doğrulanmamış model sürümü, hata oranı veya sayısal performans sonucu sunulmamaktadır.
 
 \subsubsection{Veri Gizliliği ve Güvenilir Bilgi Erişimi}
 
-Zeng ve arkadaşları [2024], RAG sistemlerinde özel geri getirme verilerinin sızdırılabilmesiyle ilişkili riskleri deneysel olarak araştırmıştır. Bu bulgu, dış bilgi kaynağının kullanılmasının gizlilik sorunlarını kendiliğinden ortadan kaldırmadığını göstermektedir. Bilginin hangi kullanıcı tarafından erişildiği, hangi modele iletildiği ve yanıtın hassas içeriği açığa çıkarıp çıkarmadığı ayrı güvenlik konularıdır.
+Zeng ve arkadaşları (2024), RAG sistemlerinde özel geri getirme verilerinin sızdırılabilmesiyle ilişkili riskleri deneysel olarak araştırmıştır. Bu bulgu, dış bilgi kaynağının kullanılmasının gizlilik sorunlarını kendiliğinden ortadan kaldırmadığını göstermektedir. Bilginin hangi kullanıcı tarafından erişildiği, hangi modele iletildiği ve yanıtın hassas içeriği açığa çıkarıp çıkarmadığı ayrı güvenlik konularıdır.
 
 Tezin araştırma problemi, kurumsal bilgi kaynaklarından yararlanırken yerel ve harici model sağlayıcıları arasındaki veri aktarımının denetlenebilmesidir. Veri sınıflandırma, maskeleme, yetkilendirme, izin verilen durumlarda maskelenmiş değerlerin geri eşlenmesi ve denetim kaydı gibi mekanizmalar bu kapsamda incelenir. Maskelemenin tek başına anonimleştirme sağladığı veya tüm veri sızıntısı risklerini giderdiği varsayılmamalıdır. Bağlamsal yeniden tanımlama, kaynak izinleri ve araç çağrıları gibi ek riskler de tasarımda göz önünde bulundurulmalıdır.
 
@@ -389,12 +401,13 @@ Yerel modeller verilerin harici model hizmetlerine gönderilmesini azaltabilecek
 
 \subsubsection{Model Seçimi, Kaynak Kullanımı ve Çıkarım Maliyeti}
 
-Chen, Zaharia ve Zou [2023], FrugalGPT çalışmasında istem uyarlama, model yaklaşımı ve model zincirleri gibi maliyet azaltma stratejilerini tartışmıştır. Ong ve arkadaşlarının [2025] RouteLLM çalışması, tercih verilerinden yararlanarak farklı kapasitedeki dil modelleri arasında maliyet ve kalite dengesine yönelik yönlendirme yöntemlerini incelemektedir. Bu çalışma ilk olarak 2024 yılında ön baskı olarak yayımlanmış, 2025 yılında ICLR konferansında sunulmuştur.
+Chen, Zaharia ve Zou (2023), FrugalGPT çalışmasında istem uyarlama, model yaklaşımı ve model zincirleri gibi maliyet azaltma stratejilerini tartışmıştır. Ong ve arkadaşlarının (2025) RouteLLM çalışması, tercih verilerinden yararlanarak farklı kapasitedeki dil modelleri arasında maliyet ve kalite dengesine yönelik yönlendirme yöntemlerini incelemektedir. Bu çalışma ilk olarak 2024 yılında ön baskı olarak yayımlanmış, 2025 yılında ICLR konferansında sunulmuştur.
 
 Tez kapsamındaki model bağımsız mimari, yönlendirme, planlama ve yanıt üretimi gibi işlevlerin tek bir model sağlayıcısına zorunlu olarak bağlanmamasını hedefler. Görsel işleme veya sayısal hesaplama gibi farklı görev profilleri de uygun bileşenlere yönlendirilebilir. Bu ayrım, her aşamada aynı modelin kullanılmasının gerekli olup olmadığının araştırılmasına ve bileşenler bazında maliyetin ölçülmesine olanak tanıyabilir.
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},stage/.style={draw,rounded corners=2pt,align=center,minimum width=3.3cm,minimum height=0.85cm,fill=gray!7}]
 \node[stage,fill=blue!8,minimum width=8cm] (orch) at (0,0) {Modelden bağımsız orkestrasyon};
 \node[stage] (a) at (-4.1,-1.55) {Yönlendirme};
@@ -406,6 +419,7 @@ Tez kapsamındaki model bağımsız mimari, yönlendirme, planlama ve yanıt ür
 \draw[rounded corners=4pt,gray!70] (-6.0,-3.65) rectangle (6.0,-0.92);
 \draw[->,thick] (orch.south) -- (0,-0.92);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Görev sorumluluklarının kavramsal ayrımı; sabit yürütme sırası gösterilmemektedir (yazarın çizimi).}
 \label{fig:lit-task-responsibilities}
 \end{figure}
@@ -445,7 +459,7 @@ FrugalGPT (2023); RouteLLM (2025) & Maliyet ve model seçimi & Sağlayıcıdan b
 RAGAs (2024) & Geri getirme ve üretim değerlendirmesi & Kanıtla tutarlılık ve yanıt kalitesinin ölçülmesi. \\
 \end{longtable}
 
-Es ve arkadaşlarının [2024] RAGAs çalışması, erişilen bağlamın ilgililiği, üretimin bağlama bağlılığı ve yanıt kalitesi gibi farklı değerlendirme boyutlarını ele almaktadır. Bu yaklaşım, tezin deney protokolünün tasarımında yararlanılabilecek bir referanstır; ancak sistemin kullandığı tüm araçların doğru çalıştığını ve tüm gizlilik koşullarını sağladığını tek başına ölçmez. Bu nedenle yapılandırılmış sonuç doğruluğu, kanıt kapsamı, yetkisiz veri aktarımı, maliyet ve gecikme gibi ek ölçütler de araştırma kapsamında değerlendirilecektir.
+Es ve arkadaşlarının (2024) RAGAs çalışması, erişilen bağlamın ilgililiği, üretimin bağlama bağlılığı ve yanıt kalitesi gibi farklı değerlendirme boyutlarını ele almaktadır. Bu yaklaşım, tezin deney protokolünün tasarımında yararlanılabilecek bir referanstır; ancak sistemin kullandığı tüm araçların doğru çalıştığını ve tüm gizlilik koşullarını sağladığını tek başına ölçmez. Bu nedenle yapılandırılmış sonuç doğruluğu, kanıt kapsamı, yetkisiz veri aktarımı, maliyet ve gecikme gibi ek ölçütler de araştırma kapsamında değerlendirilecektir.
 
 İncelenen çalışmalardan hareketle bu tezin araştırma boşluğu, tek bir bileşenin yeni bir algoritmayla değiştirilmesinden ziyade farklı bilgi kaynakları ve araçların, gizlilik ve kaynak kullanımı gereksinimleri altında bütünleşik biçimde yönetilmesinin tasarım ve değerlendirme problemidir. Bu çerçevede sorguya uygun bilgi kaynağı seçimi, semantik veri analitiği, model ve sağlayıcı bağımsızlığı, kanıt yeterliliği, gerektiğinde yeniden planlama ve yanıtın asıl verilerle tutarlılığı birlikte ele alınmaktadır.
 

@@ -1,4 +1,4 @@
-\section{Araç Çağırma ve MCP Entegrasyonu}
+\section{ARAÇ ÇAĞIRMA VE MCP ENTEGRASYONU}
 \label{sec:tools-mcp}
 
 Bir önceki bölümde dokümanlardan bilgi elde edilmesi, farklı içerik türlerinin işlenmesi ve bu bilgilerin RAG aracılığıyla kullanıcı sorularına bağlanması ele alınmıştır. Araştırmanın kurumsal uygulama aşamasında ise yalnızca dokümanların içeriğine dayanarak cevap üretmenin yeterli olmadığı görülmüştür. Güncel operasyonel bilgiler, kullanıcıya özgü kayıtlar ve uygulamaların sunduğu işlevler de sorguların kapsamına girmiştir. Bu gereksinim doğrultusunda RAG hattı, araç çağırma (\textit{tool calling}) ve Model Context Protocol (MCP) entegrasyonu ile genişletilmiştir.
@@ -15,14 +15,15 @@ Araştırma sisteminde araç desteği üç gereksinimi karşılamak üzere tasar
 
 \subsection{MCP Protokolü ve İletişim Mimarisi}
 
-Model Context Protocol, istemcilerin sunucular tarafından sunulan araçları keşfetmesine ve bunları tanımlı bir arayüz üzerinden çağırmasına imkân veren bir protokoldür. Araç tanımında ad, açıklama ve giriş parametrelerinin şeması bulunabilir. MCP şartnamesinde araçların listelenmesi için \texttt{tools/list}, çağrılması için \texttt{tools/call} işlemleri tanımlanmıştır (Model Context Protocol, 2025, Tools).
+Model Context Protocol, istemcilerin sunucular tarafından sunulan araçları keşfetmesine ve bunları tanımlı bir arayüz üzerinden çağırmasına imkân veren bir protokoldür. Araç tanımında ad, açıklama ve giriş parametrelerinin şeması bulunabilir. MCP şartnamesinde araçların listelenmesi için \texttt{tools/list}, çağrılması için \texttt{tools/call} işlemleri tanımlanmıştır (Model Context Protocol, 2025b).
 
 Genel araç çağırma yaklaşımı ile MCP birbirinin yerine geçen kavramlar değildir. Araç çağırma, modelin belirli bir işlevi kullanabilmesi için uygulanan yürütme yaklaşımıdır. MCP ise bu işlevlerin ayrı sistemler arasında keşfedilmesini ve çağrılmasını standartlaştıran iletişim yöntemlerinden biridir. Bu nedenle bir uygulamanın hem kendi bünyesindeki araçları hem de HTTP veya MCP aracılığıyla erişilen araçları desteklemesi mümkündür.
 
-MCP mesajları JSON-RPC biçiminde iletilir. Şartnamede standart giriş ve çıkış üzerinden çalışan \textit{stdio} ile HTTP üzerinden çalışan \textit{Streamable HTTP} taşıma yöntemleri açıklanmaktadır (Model Context Protocol, 2025, Transports). Araştırma sisteminde dış MCP sunucularına bağlantı için Streamable HTTP yaklaşımı uygulanmıştır. Kurumsal servislerin ayrı süreçlerde çalışması ve ağ üzerinden erişilebilir olması, bu taşıma yönteminin tercih edilmesinde etkili olmuştur.
+MCP mesajları JSON-RPC biçiminde iletilir. Şartnamede standart giriş ve çıkış üzerinden çalışan \textit{stdio} ile HTTP üzerinden çalışan \textit{Streamable HTTP} taşıma yöntemleri açıklanmaktadır (Model Context Protocol, 2025c). Araştırma sisteminde dış MCP sunucularına bağlantı için Streamable HTTP yaklaşımı uygulanmıştır. Kurumsal servislerin ayrı süreçlerde çalışması ve ağ üzerinden erişilebilir olması, bu taşıma yönteminin tercih edilmesinde etkili olmuştur.
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum width=3.4cm,minimum height=0.85cm,fill=gray!7},wide/.style={box,minimum width=10cm}]
 \node[wide,fill=blue!8] (a) at (0,0) {Kullanıcı sorusu};
 \node[wide] (b) at (0,-1.15) {Ajan planlayıcısı: araç ve parametre seçimi};
@@ -44,6 +45,7 @@ MCP mesajları JSON-RPC biçiminde iletilir. Şartnamede standart giriş ve çı
 \draw[->] (g.south)--(h.north);
 \draw[->,thick] (h)--(i);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Birleşik araç çağırma ve MCP entegrasyon mimarisi (yazarın çizimi).}
 \label{fig:ch5-tool-architecture}
 \end{figure}
@@ -101,6 +103,7 @@ Test ve geçmiş & Örnek parametrelerle deneme, sonuç inceleme ve kayıtlı y�
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},field/.style={draw,rounded corners=2pt,align=left,fill=white,text width=9.6cm,minimum height=.72cm,inner sep=5pt}]
 \draw[rounded corners=5pt,fill=gray!5] (-5.7,-7.0) rectangle (5.7,.65);
 \fill[blue!12,rounded corners=3pt] (-5.5,-.42) rectangle (5.5,.45);
@@ -114,6 +117,7 @@ Test ve geçmiş & Örnek parametrelerle deneme, sonuç inceleme ve kayıtlı y�
 \node[draw,rounded corners=2pt,fill=blue!13,minimum height=.65cm] at (-2.8,-6.53) {Örnek çağrıyı test et};
 \node[draw,rounded corners=2pt,fill=green!12,minimum height=.65cm] at (2.8,-6.53) {Tanımı kaydet};
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Dinamik araç yönetimi ekranının temsili ve anonimleştirilmiş görünümü (yazarın çizimi; gerçek ekran görüntüsü değildir).}
 \label{fig:ch5-custom-ui}
 \end{figure}
@@ -148,10 +152,11 @@ Token yenileme & Desteklenen bağlantı yöntemlerinde süresi dolan erişim bil
 
 İncelenen arayüzde bağlantı profilinin oluşturulması, etkinleştirilmesi ve kimlik doğrulama yönteminin seçilmesi için ayrı yönetim alanları bulunur. Kullanıcının kendi hesabını bağlayabildiği entegrasyon ekranı da geliştirilmiştir. Desteklenen oturum bağlantılarında erişim ve yenileme bilgileri sunucu tarafında şifreli biçimde saklanır; modelin araç parametreleri arasına doğrudan yerleştirilmez. Uygulamada OAuth tabanlı yenileme için yapılandırma seçenekleri ile kuruma özgü bir oturum adaptörü bulunmaktadır. Bunların tüm sağlayıcılarla uyumlu olduğu veya bütün OAuth bağlanma akışlarının kurumsal denemede çalıştırıldığı iddia edilmemektedir.
 
-OAuth 2.0 standardında yetkilendirme sunucusu tarafından verilen yenileme belirteci (\textit{refresh token}), süresi dolmuş erişim belirtecinin yerine yeni bir erişim belirteci alınmasını sağlayabilir. Yenileme işlemi başlangıçta verilen yetkinin genişletilmesi değildir (Hardt, 2012). MCP şartnamesi de HTTP taşımalarında yetkilendirmeyi ayrı bir protokol konusu olarak ele almaktadır (Model Context Protocol, 2025, Authorization).
+OAuth 2.0 standardında yetkilendirme sunucusu tarafından verilen yenileme belirteci (\textit{refresh token}), süresi dolmuş erişim belirtecinin yerine yeni bir erişim belirteci alınmasını sağlayabilir. Yenileme işlemi başlangıçta verilen yetkinin genişletilmesi değildir (Hardt, 2012). MCP şartnamesi de HTTP taşımalarında yetkilendirmeyi ayrı bir protokol konusu olarak ele almaktadır (Model Context Protocol, 2025a).
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=.85cm,text width=5.5cm,fill=gray!7}]
 \node[box,fill=blue!8] (a) at (0,0) {Yetkili kullanıcı ve bağlantı profili};
 \node[box] (b) at (0,-1.2) {Şifreli oturum bilgisinin sunucuda çözümlenmesi};
@@ -168,6 +173,7 @@ OAuth 2.0 standardında yetkilendirme sunucusu tarafından verilen yenileme beli
 \draw[->] (d)--(f);
 \draw[->] (e)--(g);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Kullanıcıya özgü bağlantıda erişim belirteci yönetiminin şematik gösterimi (yazarın çizimi).}
 \label{fig:ch5-refresh}
 \end{figure}
@@ -212,6 +218,7 @@ Araştırma sisteminde MCP entegrasyonu iki yönde ele alınmıştır. İlk yön
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small},box/.style={draw,rounded corners=3pt,align=center,minimum height=1.0cm,fill=gray!7,text width=3.0cm}]
 \node[box] (a) at (-4.5,0) {Yetkili dış\\MCP istemcileri};
 \node[box,fill=blue!8,text width=4cm] (b) at (0,0) {Araştırma sistemi\\MCP sunucu / istemci};
@@ -223,6 +230,7 @@ Araştırma sisteminde MCP entegrasyonu iki yönde ele alınmıştır. İlk yön
 \draw[<->,thick] (b)--(d);
 \draw[<->,thick] (d)--(e);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Sistemin gelen ve giden MCP bağlantılarındaki iki yönlü rolü (yazarın çizimi).}
 \label{fig:ch5-dual-mcp}
 \end{figure}

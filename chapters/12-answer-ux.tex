@@ -1,4 +1,4 @@
-\section{Yanıt Üretimi ve Kullanıcı Deneyimi}
+\section{YANIT ÜRETİMİ VE KULLANICI DENEYİMİ}
 \label{sec:answer-ux}
 
 Bir kurumsal yapay zekâ ajanının teknik yetenekleri, kullanıcıya güvenilir ve anlaşılabilir bir biçimde sunulmalıdır. Bu bölümde geliştirilen arayüzün cevap üretimi, veri görselleştirme, kademeli çıktı sunumu, belge yönetimi, arka plan işleme ve model ayarları ile kimlik doğrulama işlevleri açıklanmaktadır. Kuruma ait gerçek ekran görüntüleri veya veriler yerine, incelenen uygulama bileşenlerinden türetilen kavramsal arayüz gösterimleri kullanılmıştır.
@@ -11,6 +11,7 @@ Uygulamada belirli uygunluk koşulları altında yetkili tam satırların determ
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=43mm,minimum height=12mm}]
 \node[b,text width=60mm] (a) at (0,0) {Yetkili araç sonuçları\\ve kanıt denetimi};
 \node[b] (b) at (-3.1,-2) {Deterministik\\sonuç biçimlendirme};
@@ -20,6 +21,7 @@ Uygulamada belirli uygunluk koşulları altında yetkili tam satırların determ
 \draw[->] (a) -- (b); \draw[->] (a) -- (c);
 \draw[->] (b) -- (d); \draw[->] (c) -- (d); \draw[->] (d) -- (e);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Cevap üretimindeki deterministik ve model tabanlı işleme yollarının sadeleştirilmiş gösterimi.}
 \end{figure}
 
@@ -65,6 +67,7 @@ Dosya yükleme sırasında iki farklı süreç söz konusudur. Birincisi, taray�
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}]
 \draw[rounded corners] (0,0) rectangle (13,6.7);
 \draw (0,5.9) -- (13,5.9);
@@ -87,6 +90,7 @@ Dosya yükleme sırasında iki farklı süreç söz konusudur. Birincisi, taray�
 \node[anchor=west] at (5.7,1.25) {Bekliyor};
 \node[anchor=west] at (9.1,1.25) {Kuyruk};
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Belge yönetimi ekranının kavramsal gösterimi. Dosya adları ve durumlar örnek amaçlıdır; gerçek ekran görüntüsü veya ölçüm değildir.}
 \end{figure}
 
@@ -98,6 +102,7 @@ Belge işleme işlemlerinin bir API isteği içinde tamamlanması, uzun dosyalar
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=35mm,minimum height=12mm}]
 \node[b] (ui) at (-5,0) {Belge arayüzü};
 \node[b] (api) at (0,0) {Yükleme API};
@@ -112,6 +117,7 @@ Belge işleme işlemlerinin bir API isteği içinde tamamlanması, uzun dosyalar
 \draw[->] (worker) -- (idx); \draw[->] (worker) -- (state);
 \draw[->] (state) -- node[left,font=\scriptsize]{İlerleme / SSE} (ui);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Asenkron belge işleme mimarisinin sadeleştirilmiş gösterimi. İşçi dosya depolama katmanından içeriği edinir; kuyruk iş metadatasını taşır.}
 \end{figure}
 

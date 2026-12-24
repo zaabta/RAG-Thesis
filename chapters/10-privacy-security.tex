@@ -1,4 +1,4 @@
-\section{Veri Gizliliği ve Güvenlik Mimarisi}
+\section{VERİ GİZLİLİĞİ VE GÜVENLİK MİMARİSİ}
 \label{sec:privacy-security}
 
 Kurumsal bilgi erişimi uygulamalarında cevap doğruluğu, bilgiye erişim yetkisi ve veri gizliliği birlikte ele alınmalıdır. Bir veri tabanı sorgusunun doğru çalışması veya bir belgenin ilgili bölümünün bulunması, elde edilen içeriğin harici bir dil modeline gönderilebileceği anlamına gelmez. Bu bölüm, geliştirilen ajan tabanlı mimaride farklı kaynaklardan elde edilen bilgilerin model sağlayıcısına aktarılmadan önce nasıl değerlendirildiğini, maskeleme ve geri yükleme işlemlerinin nasıl düzenlendiğini ve hangi güvenlik sınırlamalarının mevcut olduğunu açıklamaktadır. İncelenen geliştirme sürümüne dayanan uygulama açıklamalarında kurum adı, gerçek kayıtlar, özel ağ adresleri, erişim bilgileri ve kuruma özgü kaynak kodu yayımlanmamaktadır.
@@ -111,6 +111,7 @@ Gizlilik ağ geçidi (Privacy Gateway), harici model çağrısı ile kaynak veri
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=44mm,minimum height=12mm}]
 \node[b] (a) at (0,0) {Kullanıcı ve yetkili\\veri kaynakları};
 \node[b] (b) at (0,-2) {Gizlilik politikası\\ve sınıflandırma};
@@ -129,6 +130,7 @@ Gizlilik ağ geçidi (Privacy Gateway), harici model çağrısı ile kaynak veri
 \draw[dashed] (-2.6,-7.12) rectangle (2.6,-5.48);
 \node[font=\scriptsize,anchor=north] at (0,-7.16) {Harici ortam};
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Gizlilik ağ geçidinin kavramsal işleyişi. Harici model, sol alttaki model düğümüdür; eşleme ve geri yükleme işlemleri uygulama ortamında kalır.}
 \label{fig:privacy-gateway}
 \end{figure}
@@ -208,6 +210,7 @@ Model tarafında üretilen metin, orijinal değer yerine korunan referansı kull
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, box/.style={draw,rounded corners,align=center,text width=56mm,minimum height=11mm}]
 \node[box] (a) at (0,0) {Model cevabı\\korunmuş referanslar};
 \node[box] (b) at (0,-1.8) {Referans ve sonuç\\bağlama denetimi};
@@ -220,6 +223,7 @@ Model tarafında üretilen metin, orijinal değer yerine korunan referansı kull
 \draw[->] (b.east) -| (x.north);
 \draw[->] (d.east) -| (x.south);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Cevabın uygulama tarafında geri yüklenmesi için basitleştirilmiş kontrol akışı.}
 \end{figure}
 

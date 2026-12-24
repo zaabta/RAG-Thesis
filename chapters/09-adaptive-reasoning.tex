@@ -1,4 +1,4 @@
-\section{Adaptif Akıl Yürütme ve Yeniden Planlama}
+\section{ADAPTİF AKIL YÜRÜTME VE YENİDEN PLANLAMA}
 \label{sec:adaptive-reasoning}
 
 Önceki bölümlerde farklı bilgi kaynaklarının sisteme nasıl bağlandığı, kullanıcının isteğine göre araçların nasıl seçildiği ve elde edilen kanıtların nasıl korunduğu açıklanmıştır. Ancak kurumsal bir ortamda bu işlemlerin bir kez başarıyla tamamlanması, kullanıcının sorusunun bütünüyle cevaplandığı anlamına gelmemektedir. Bu bölüm, geliştirilen mimarinin başarısız veya eksik bir ilk adımdan sonra nasıl yeni bir karar üretebildiğini, hangi koşullarda yeniden bilgi aradığını ve hangi koşullarda süreci sonlandırdığını ele almaktadır. Buradaki adaptif akıl yürütme kavramı, modelin iç düşünce zincirinin izlenmesi değil, dışarıdan gözlemlenebilen plan kararları, araç sonuçları, doğrulama durumları ve kontrol akışına dayalı yeniden planlama anlamında kullanılmaktadır.
@@ -40,6 +40,7 @@ Sistemin denetim grafiğinde karar verme, araç çalıştırma ve cevap hazırla
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, stepbox/.style={draw,rounded corners,align=center,minimum height=10mm,text width=35mm}]
 \node[stepbox] (a) at (0,0) {İstek ve kapsam};
 \node[stepbox] (b) at (0,-1.7) {Planlayıcı\\kararı};
@@ -55,6 +56,7 @@ Sistemin denetim grafiğinde karar verme, araç çalıştırma ve cevap hazırla
 \draw[->] (f.north) |- node[pos=0.7,above,font=\scriptsize]{Bütçe uygunsa} (b.east);
 \draw[->] (b.west) -- ++(-1.2,0) |- (e.west);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{Adaptif karar verme akışının sadeleştirilmiş gösterimi. Kanıt denetimi, ayrı bir grafik düğümü değil, araç sonucu ve koşullu geçişlerin mantıksal gösterimidir.}
 \label{fig:adaptive-loop}
 \end{figure}
@@ -117,6 +119,7 @@ SQL üretimi sırasında ortaya çıkan hatalar için bütün ajanı yeniden ba�
 
 \begin{figure}[htbp]
 \centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=.65\textheight,center}
 \begin{tikzpicture}[every node/.style={font=\small}, b/.style={draw,rounded corners,align=center,text width=36mm,minimum height=10mm}]
 \node[b] (a) at (0,0) {SQL adayı};
 \node[b] (b) at (0,-1.7) {Yapısal ve anlamsal\\doğrulama};
@@ -130,6 +133,7 @@ SQL üretimi sırasında ortaya çıkan hatalar için bütün ajanı yeniden ba�
 \draw[->] (c.east) -| (e.south);
 \draw[->] (e.east) -- ++(0.4,0) |- (a.east);
 \end{tikzpicture}
+\end{adjustbox}
 \caption{SQL alt işlemindeki sınırlı onarım mekanizması. Yalnızca giderilebilir hatalar için geri besleme uygulanır.}
 \end{figure}
 
