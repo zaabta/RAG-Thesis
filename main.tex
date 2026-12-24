@@ -1,10 +1,14 @@
 \documentclass[a4paper,12pt]{article}
 \usepackage[left=4cm,right=2cm,top=3cm,bottom=3cm,footskip=1.5cm]{geometry}
+\usepackage{cmap}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage[turkish,english]{babel}
 % Times-compatible typeface for portable pdfLaTeX builds.
 \usepackage{mathptmx}
+\IfFileExists{tgtermes.sty}{\usepackage{tgtermes}}{}
+\input{glyphtounicode}
+\pdfgentounicode=1
 \usepackage{amsmath,amssymb}
 \usepackage{tikz-cd}
 \usetikzlibrary{babel}
@@ -12,13 +16,13 @@
 \usepackage[expansion=false]{microtype}
 \usepackage{setspace,titlesec,fancyhdr,adjustbox,caption}
 \usepackage{tocloft}
+\usepackage{xurl}
 \usepackage[hidelinks,unicode]{hyperref}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
 \setlength{\emergencystretch}{3em}
 \setlength{\tabcolsep}{4pt}
-\setlength{\LTleft}{0pt}
-\setlength{\LTright}{0pt}
+\setlength{\LTcapwidth}{\textwidth}
 \widowpenalty=10000
 \clubpenalty=10000
 \raggedbottom
@@ -46,7 +50,7 @@
 \newcommand{\thesistitle}{Çok Kaynaklı Bilgi Erişimi ve Kanıt İşleme İçin Veri Gizliliği Odaklı, Model Bağımsız Ajan Tabanlı Bir Mimarinin Tasarımı ve Değerlendirilmesi}
 \newcommand{\thesistitleen}{Design and Evaluation of a Privacy-Aware, Model-Agnostic Agentic Architecture for Multi-Source Knowledge Retrieval and Evidence Processing}
 \newcommand{\thesisauthor}{Ali ALMANEA}
-\newcommand{\thesisadvisor}{} % Fill in the confirmed academic title and name before formal submission.
+\newcommand{\thesisadvisorline}{} % Fill in: Tez Danışmanı: [confirmed academic title and name].
 \newcommand{\thesisdepartment}{Yazılım Mühendisliği Anabilim Dalı}
 \newcommand{\thesisprogram}{Yapay Zekâ Mühendisliği}
 \newcommand{\frontheading}[1]{\clearpage\phantomsection\addcontentsline{toc}{section}{#1}\section*{\centering #1}}
@@ -73,7 +77,7 @@
 \thesisdepartment\\
 \thesisprogram
 
-\ifx\thesisadvisor\empty\else\vspace{1.5cm}Tez Danışmanı: \thesisadvisor\par\fi
+\vspace{1.5cm}\thesisadvisorline\par
 \vfill
 İstanbul, Aralık 2026
 \end{titlepage}

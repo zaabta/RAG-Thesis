@@ -20,7 +20,7 @@ jobs:
       - name: Install LaTeX
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-fonts-recommended texlive-pictures texlive-lang-english texlive-lang-european texlive-lang-other
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-fonts-recommended tex-gyre texlive-pictures texlive-lang-english texlive-lang-european texlive-lang-other
 
       - name: Build PDF
         run: |
